@@ -60,3 +60,9 @@ lua require('config.treesitter')
 
 filetype plugin indent on
 syntax enable
+
+" /dev/null は他プロセスの書き込みで更新時刻が変わるため、変更確認(W11)の対象から外す
+augroup ignore_devnull_change
+  autocmd!
+  autocmd FileChangedShell /dev/null let v:fcs_choice = ''
+augroup END
