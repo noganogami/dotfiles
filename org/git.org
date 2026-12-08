@@ -42,7 +42,12 @@ remote が個人の GitHub アカウントのリポジトリでは、 =includeIf
 
 社内 GitHub（github.kddi.com）は、空の =helper= で既定のヘルパーを外し、 =gh= の認証情報を使う。
 
+=user.useConfigOnly= は、設定から名前とメールを読めなかったときに、git が OS のユーザー名とホスト名で補ってコミットするのを止める。
+=git-snapshot= のように =git commit-tree= を使うスクリプトも含めて、identity のないコミットはエラーになる。
+
 #+begin_src gitconfig
+[user]
+	useConfigOnly = true
 [filter "lfs"]
 	process = git-lfs filter-process
 	required = true

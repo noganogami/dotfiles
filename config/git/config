@@ -13,6 +13,8 @@
 [commit]
     template = ~/.config/git/template
 
+[user]
+	useConfigOnly = true
 [filter "lfs"]
 	process = git-lfs filter-process
 	required = true
