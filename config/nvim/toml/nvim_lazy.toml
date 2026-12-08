@@ -3,10 +3,10 @@
 # on_ft = ['markdown']
 # build = 'sh -c "cd app && yarn install"'
 
-# [[plugins]]
-# repo = 'kat0h/bufpreview.vim'
-# on_ft = ['markdown']
-# build = 'deno task prepare'
+[[plugins]]
+repo = 'kat0h/bufpreview.vim'
+on_ft = ['markdown']
+build = 'deno task prepare'
 
 [[plugins]]
 repo ='nvim-tree/nvim-web-devicons'
