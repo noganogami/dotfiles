@@ -19,7 +19,7 @@ config.color_scheme = 'Yorumi Abyss' -- Options: Yorumi-[Mist|Abyss|Kraken|Shade
 
 config.font = wezterm.font("HackGen Console NF")
 
-config.use_ime = false
+config.use_ime = true
 
 config.window_padding = {
     left = 0,
