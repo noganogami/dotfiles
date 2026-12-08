@@ -1,0 +1,125 @@
+#+title: git
+#+property: header-args :mkdirp yes
+
+git の設定。 =config/git/= は =~/.config/git/= にリンクされ、git が XDG の場所として読む。
+
+=git config --global= や =gh auth setup-git= は =~/.config/git/config= を直接書き換える。
+その実体はこのリポジトリの生成ファイルなので、書き換えられたら =just check= で差分を確かめ、ここに戻す。
+
+* 本体の設定
+:PROPERTIES:
+:header-args: :tangle ../config/git/config
+:END:
+
+** エディタと差分・マージツール
+
+既定ブランチを =main= にし、エディタ・difftool・mergetool をすべて Neovim にそろえる。
+=git cb= は現在のブランチ名を出す。
+コミットメッセージは [[*コミットメッセージのテンプレート][テンプレート]] を下敷きにする。
+
+#+begin_src gitconfig
+[init]
+	defaultBranch = main
+[core]
+	editor = nvim
+[diff]
+	tool = nvimdiff
+[difftool]
+	prompt = false
+[merge]
+	tool = nvimdiff
+[alias]
+    cb = "!git rev-parse --abbrev-ref HEAD"
+[commit]
+    template = ~/.config/git/template
+#+end_src
+
+** LFS・identity・認証
+
+=private= は個人の identity と github.com の認証情報。
+常に読み込んだうえで、 =git-work/config= （このリポジトリの外にある社用の identity）で上書きする。
+remote が個人の GitHub アカウントのリポジトリでは、 =includeIf= で =private= をもう一度読み、個人の identity に戻す。
+
+社内 GitHub（github.kddi.com）は、空の =helper= で既定のヘルパーを外し、 =gh= の認証情報を使う。
+
+#+begin_src gitconfig
+[filter "lfs"]
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+[include]
+	path = ~/.config/git/private
+[include]
+	path = ~/.config/git-work/config
+[includeIf "hasconfig:remote.*.url:https://github.com/noganogami/**"]
+	path = ~/.config/git/private
+[includeIf "hasconfig:remote.*.url:https://*@github.com/noganogami/**"]
+	path = ~/.config/git/private
+[credential "https://github.kddi.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+#+end_src
+
+* 個人の identity
+:PROPERTIES:
+:header-args: :tangle ../config/git/private
+:END:
+
+[[*LFS・identity・認証][本体の設定]] から読み込まれる。
+
+#+begin_src gitconfig
+[user]
+	name = noganogami
+	email = hydetkc7@gmail.com
+[credential "https://github.com"]
+	username = noganogami
+#+end_src
+
+* グローバル ignore
+:PROPERTIES:
+:header-args: :tangle ../config/git/ignore
+:END:
+
+どのリポジトリでも追跡しないファイル。
+Vim のスワップファイルと、Claude Code がリポジトリ内に作る個人用のファイル。
+
+#+begin_src gitignore
+*.swp
+*.swo
+*.swn
+
+**/.claude/settings.local.json
+
+**/.claude/.cc-writes/
+#+end_src
+
+* コミットメッセージのテンプレート
+:PROPERTIES:
+:header-args: :tangle ../config/git/template
+:END:
+
+=commit.template= で指定している。gitmoji 付きの Conventional Commits の書き方を、コメントとしてエディタに出す。
+
+#+begin_src text
+# <type>(<scope>): <description>
+#
+# ✨ feat: 新しい機能の追加
+# 🐛 fix: バグ修正
+# 📝 docs: ドキュメントのみの変更
+# 🎨 style: コードの意味に影響を与えない変更（ホワイトスペース、フォーマット、セミコロンの欠落など）
+# ♻️ refactor: バグ修正や機能追加を行わないコードの変更
+# ⚡️ perf: パフォーマンスを向上させるコードの変更
+# ✅ test: 不足しているテストの追加や既存のテストの修正
+# 🏗️ build: ビルドシステムや外部依存関係に影響を与える変更（スコープ例: gulp, broccoli, npm）
+# 💚 ci: CIの設定ファイルやスクリプトの変更（スコープ例: Travis, Circle, BrowserStack, SauceLabs）
+# 🔧 chore: ソースコードやテストファイルに変更を加えない、その他の変更
+# ⏪️ revert: 以前のコミットをリバートする場合
+#
+# --------------------
+# 1. 1行目は50文字以内で、命令形（"add", "fix" など）で記述する。
+# 2. 破壊的変更（BREAKING CHANGE）がある場合は、type の後に "!" を付けるか、
+#    フッターに "BREAKING CHANGE:" で説明を記述してください。
+# 3. 2行目は空行にし、3行目以降に詳細な変更理由（なぜ、何をしたか）を記述する。
+# --------------------
+#+end_src

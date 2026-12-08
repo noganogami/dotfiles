@@ -11,6 +11,14 @@ install-tools:
 link:
     ./scripts/link_configs.sh
 
+# Write config files from the source blocks in org/*.org
+tangle:
+    @ORG_FILES="$(echo org/*.org)" nvim --headless -c "luafile scripts/tangle.lua"
+
+# Show where config files differ from org/*.org, without writing them
+check:
+    @ORG_TANGLE_CHECK=1 ORG_FILES="$(echo org/*.org)" nvim --headless -c "luafile scripts/tangle.lua"
+
 # Update Neovim nightly for the current OS and architecture
 update-nvim:
     ./scripts/install_nvim_nightly.sh
