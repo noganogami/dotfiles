@@ -26,3 +26,6 @@
 	path = ~/.config/git/private
 [includeIf "hasconfig:remote.*.url:https://*@github.com/noganogami/**"]
 	path = ~/.config/git/private
+[credential "https://github.kddi.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential

@@ -1,3 +1,7 @@
 *.swp
 *.swo
 *.swn
+
+**/.claude/settings.local.json
+
+**/.claude/.cc-writes/
