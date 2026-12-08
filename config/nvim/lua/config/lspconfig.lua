@@ -3,15 +3,15 @@ require("ddc_source_lsp_setup").setup()
 require("mason").setup()
 require("mason-lspconfig").setup({
     ensure_installed = {
-        "typos_lsp",
-        "harper_ls",
-        "ts_ls",
-        "gopls",
-        "lua_ls",
-        "fsautocomplete",
-        -- "clangd",
-        "pyright",
-        -- "sqls",
+        -- "typos_lsp",
+        -- "harper_ls",
+        -- "ts_ls",
+        -- "gopls",
+        -- "lua_ls",
+        -- "fsautocomplete",
+        -- -- "clangd",
+        -- "pyright",
+        -- -- "sqls",
     }
 })
 
