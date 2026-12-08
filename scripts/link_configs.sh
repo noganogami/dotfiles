@@ -43,7 +43,14 @@ ln -sf ~/.config/nvim/plugin ~/.vim/ 2>/dev/null || true
 echo "Setting up Neovim/Vim internal links..."
 ln -sf ~/dotfiles/prototools ~/.proto/.prototools
 
-# 5. Zsh integration for Sheldon
+# 5. Link commands in bin/ to ~/.local/bin (must precede Homebrew in PATH)
+echo "Linking commands in bin/ to ~/.local/bin"
+mkdir -p ~/.local/bin
+for path in bin/*; do
+  ln -sf ~/dotfiles/"$path" ~/.local/bin/
+done
+
+# 6. Zsh integration for Sheldon
 if [ -f ~/.zshrc ]; then
   if ! grep -q "eval \"\$(sheldon source)\"" ~/.zshrc; then
     echo "Adding sheldon to .zshrc"

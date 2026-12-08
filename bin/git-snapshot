@@ -1,0 +1,126 @@
+#!/bin/bash
+# Save and restore snapshots of the working tree (including untracked files).
+# Snapshots are commits kept in the reflog of refs/snapshots/worktree, so
+# branches, the index, the stash and the working tree are left untouched.
+set -euo pipefail
+
+REF=refs/snapshots/worktree
+TMP_INDEX=""
+trap 'rm -f "$TMP_INDEX"' EXIT
+
+usage() {
+  cat <<'EOF'
+usage: git snapshot [save] [-m <message>]
+       git snapshot list
+       git snapshot show <n>
+       git snapshot restore <n> -- <path>...
+       git snapshot restore <n> --all
+
+  save     Save the current working tree (tracked + untracked, not ignored).
+  list     List snapshots. <n> is the number in {n}.
+  show     Show what differs between snapshot <n> and the current working tree.
+  restore  Write files from snapshot <n> back to the working tree.
+           The current state is saved as a new snapshot first.
+EOF
+}
+
+resolve() {
+  local n=$1
+  [[ $n =~ ^[0-9]+$ ]] || { echo "invalid snapshot number: $n" >&2; exit 1; }
+  git rev-parse --verify --quiet "$REF@{$n}" || { echo "no snapshot {$n}" >&2; exit 1; }
+}
+
+# Prints the tree object of the current working tree (tracked + untracked, not ignored).
+worktree_tree() {
+  local top gitdir tree
+  top=$(git rev-parse --show-toplevel)
+  gitdir=$(git rev-parse --absolute-git-dir)
+  TMP_INDEX=$(mktemp "${TMPDIR:-/tmp}/git-snapshot-index.XXXXXX")
+  # Seeding from the real index lets `git add` reuse its stat cache.
+  if [[ -f $gitdir/index ]]; then cp "$gitdir/index" "$TMP_INDEX"; else rm -f "$TMP_INDEX"; fi
+  tree=$(cd "$top" && GIT_INDEX_FILE=$TMP_INDEX git add -A . && GIT_INDEX_FILE=$TMP_INDEX git write-tree)
+  rm -f "$TMP_INDEX"
+  echo "$tree"
+}
+
+save() {
+  local msg="snapshot"
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -m) msg=$2; shift 2 ;;
+      *) usage >&2; exit 1 ;;
+    esac
+  done
+
+  local tree head last
+  tree=$(worktree_tree)
+
+  head=$(git rev-parse --verify --quiet HEAD || true)
+  if [[ -n $head && $tree == "$(git rev-parse "$head^{tree}")" ]]; then
+    return 0
+  fi
+  last=$(git rev-parse --verify --quiet "$REF" || true)
+  if [[ -n $last && $tree == "$(git rev-parse "$last^{tree}")" ]]; then
+    return 0
+  fi
+
+  local commit
+  if [[ -n $head ]]; then
+    commit=$(git commit-tree "$tree" -p "$head" -m "$msg")
+  else
+    commit=$(git commit-tree "$tree" -m "$msg")
+  fi
+  git update-ref --create-reflog -m "$msg" "$REF" "$commit"
+  echo "saved snapshot {0}: $msg"
+}
+
+list() {
+  git rev-parse --verify --quiet "$REF" >/dev/null || { echo "no snapshots"; return 0; }
+  local i=0 sha date msg
+  while IFS=$'\t' read -r sha date msg; do
+    local files="-"
+    if git rev-parse --verify --quiet "$sha^" >/dev/null; then
+      files=$(git diff --name-only "$sha^" "$sha" | wc -l | tr -d ' ')
+    fi
+    printf '{%d}\t%s\t%s\t(%s files changed from HEAD at that time)\n' "$i" "$date" "$msg" "$files"
+    i=$((i + 1))
+  done < <(git log -g --format='%H%x09%cd%x09%gs' --date=format:'%Y-%m-%d %H:%M:%S' "$REF")
+}
+
+show() {
+  [[ $# -eq 1 ]] || { usage >&2; exit 1; }
+  local sha
+  sha=$(resolve "$1")
+  echo "changes from snapshot {$1} to the working tree (- lines exist only in the snapshot):"
+  git diff --stat "$sha^{tree}" "$(worktree_tree)"
+}
+
+restore() {
+  [[ $# -ge 2 ]] || { usage >&2; exit 1; }
+  local n=$1; shift
+  local sha
+  sha=$(resolve "$n")
+  local top
+  top=$(git rev-parse --show-toplevel)
+
+  save -m "before restore of {$n}"
+  case $1 in
+    --all) (cd "$top" && git restore --source="$sha" --worktree -- .) ;;
+    --) shift; [[ $# -gt 0 ]] || { usage >&2; exit 1; }
+        git restore --source="$sha" --worktree -- "$@" ;;
+    *) usage >&2; exit 1 ;;
+  esac
+  echo "restored from $(git log -1 --format=%h "$sha")"
+}
+
+cmd=${1:-save}
+[[ $# -gt 0 ]] && shift
+case $cmd in
+  save) save "$@" ;;
+  list) list ;;
+  show) show "$@" ;;
+  restore) restore "$@" ;;
+  -h|--help|help) usage ;;
+  -m) save -m "$@" ;;
+  *) usage >&2; exit 1 ;;
+esac
