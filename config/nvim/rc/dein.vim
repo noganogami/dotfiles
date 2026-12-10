@@ -6,7 +6,7 @@ endif
 let s:dein_dir = expand('~/.cache/dein')
 let s:dein_repo_dir = s:dein_dir . '/repos/github.com/Shougo/dein.vim'
 
-" automatic instrallation of dein
+" automatic installation of dein
 if !isdirectory(s:dein_dir)
   call mkdir(s:dein_dir, 'p')
 endif

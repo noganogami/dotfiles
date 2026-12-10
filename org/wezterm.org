@@ -136,7 +136,7 @@ config.keys = {
             for i, name in ipairs(wezterm.mux.get_workspace_names()) do
                 table.insert(workspaces, {
                     id = name,
-                    label = string.format("Swhich to Workspace: %s", name),
+                    label = string.format("Switch to Workspace: %s", name),
                 })
             end
             table.insert(workspaces, {

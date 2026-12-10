@@ -4,7 +4,7 @@ function! preserve#Preserve(command)
     let l:view = winsaveview()
     " execute the command
     execute 'keepjumps ' a:command
-    " restore the seach and the position
+    " restore the search and the position
     call winrestview(l:view)
     call setreg('/', l:search)
 endfunction
