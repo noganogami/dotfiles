@@ -13,3 +13,6 @@ openjdk = "21.0.11+10"
 terraform = "https://raw.githubusercontent.com/theomessin/proto-toml-plugins/master/terraform.toml"
 dotnet = "https://raw.githubusercontent.com/RemiKalbe/proto-dotnet-plugin/main/plugin.toml"
 openjdk = "github://eplightning/openjdk-adoptium-proto-plugin@v0.2.0"
+
+[settings]
+auto-install = true

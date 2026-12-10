@@ -69,3 +69,12 @@ terraform = "https://raw.githubusercontent.com/theomessin/proto-toml-plugins/mas
 dotnet = "https://raw.githubusercontent.com/RemiKalbe/proto-dotnet-plugin/main/plugin.toml"
 openjdk = "github://eplightning/openjdk-adoptium-proto-plugin@v0.2.0"
 #+end_src
+
+** 自動インストール
+
+ツールを実行したときに、指定のバージョンが入っていなければ proto が自動で入れる。
+
+#+begin_src toml
+[settings]
+auto-install = true
+#+end_src
