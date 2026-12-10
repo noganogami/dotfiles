@@ -40,7 +40,8 @@ cd ~/dotfiles
 | `just link` | 設定ファイル（`config/*`, `vimrc`, `tmux.conf` 等）を `~/.config` 等にリンクのみ行います。 |
 | `just update <name>` | 指定したツールを更新（またはインストール）します。 |
 | `just install-tools` | `Brewfile` と `proto` に記載されたツールをインストールします。 |
-| `just tangle` | `org/*.org` から設定ファイルを書き出します。 |
+| `just tangle` | `org/*.org` から設定ファイルを書き出します。設定ファイルが直接書き換えられていれば、差分を表示して止まります。 |
+| `just tangle-force` | 設定ファイルへの直接の書き換えを捨てて、`org/*.org` から書き出します。 |
 | `just check` | `org/*.org` から書き出す内容と現在の設定ファイルの差分を表示します（書き換えはしません）。 |
 
 ## 📝 org から書き出す設定ファイル
