@@ -1,6 +1,4 @@
 #!/bin/bash
-# Save a working tree snapshot (see git-snapshot) before starting gitui,
-# so changes discarded in gitui can be restored with `git snapshot restore`.
 set -u
 
 self=$(realpath "$0")

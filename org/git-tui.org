@@ -1,0 +1,155 @@
+#+title: git の TUI
+#+property: header-args :mkdirp yes
+
+gitui と tig のキー操作を、どちらも less と Vim に寄せてそろえる。
+gitui の起動前にスナップショットを取るラッパーは [[file:git-snapshot.org][git-snapshot.org]] にある。
+
+* gitui のキー操作
+:PROPERTIES:
+:header-args: :tangle ../config/gitui/key_bindings.ron
+:END:
+
+gitui に同梱の =vim_style_key_config.ron= をもとにした Vim 風のキー操作。
+ここに書いていないキーは gitui の既定のまま。
+
+** タブとカーソルの移動
+
+=o= は右へ進むキーで、差分・フォルダ・コミットの詳細も開く。 =h= で戻る。
+
+#+begin_src ron
+(
+    tab_toggle: Some(( code: Char('l'), modifiers: "CONTROL")),
+    tab_toggle_reverse: Some(( code: Char('h'), modifiers: "CONTROL")),
+
+    open_help: Some(( code: Char('?'), modifiers: "")),
+    open_options: Some(( code: Char('O'), modifiers: "SHIFT")),
+
+    move_left: Some(( code: Char('h'), modifiers: "")),
+    move_right: Some(( code: Char('o'), modifiers: "")),
+    move_up: Some(( code: Char('k'), modifiers: "")),
+    move_down: Some(( code: Char('j'), modifiers: "")),
+#+end_src
+
+** ページ送り・検索・編集
+
+#+begin_src ron
+    popup_up: Some(( code: Char('p'), modifiers: "CONTROL")),
+    popup_down: Some(( code: Char('n'), modifiers: "CONTROL")),
+    page_up: Some(( code: Char('b'), modifiers: "CONTROL")),
+    page_down: Some(( code: Char('f'), modifiers: "CONTROL")),
+    home: Some(( code: Char('g'), modifiers: "")),
+    end: Some(( code: Char('G'), modifiers: "SHIFT")),
+    shift_up: Some(( code: Char('K'), modifiers: "SHIFT")),
+    shift_down: Some(( code: Char('J'), modifiers: "SHIFT")),
+
+    file_find: Some(( code: Char('/'), modifiers: "")),
+    branch_find: Some(( code: Char('/'), modifiers: "")),
+    goto_line: Some(( code: Char(':'), modifiers: "")),
+
+    edit_file: Some(( code: Char('I'), modifiers: "SHIFT")),
+#+end_src
+
+** 差分・stash・マージ
+
+差分の行は =u= で取り消し、 =s= でステージする。
+ファイル単位の取り消し（ =status_reset_item= ）は既定の =Shift+D= のままにする。
+=Shift+U= は同じタブの =undo_commit= に使われているため。
+
+#+begin_src ron
+    diff_reset_lines: Some(( code: Char('u'), modifiers: "")),
+    diff_stage_lines: Some(( code: Char('s'), modifiers: "")),
+
+    stashing_save: Some(( code: Char('w'), modifiers: "")),
+    stashing_toggle_index: Some(( code: Char('m'), modifiers: "")),
+
+    stash_open: Some(( code: Char('o'), modifiers: "")),
+
+    abort_merge: Some(( code: Char('M'), modifiers: "SHIFT")),
+)
+#+end_src
+
+* gitui の配色
+:PROPERTIES:
+:header-args: :tangle ../config/gitui/theme.ron
+:END:
+
+yorumi.nvim（yorumicolors/yorumi.nvim）の Yorumi Abyss の色に合わせる。
+差分のシンタックスハイライトは =config/gitui/yorumi-abyss.tmTheme= を使う（データなので org にはしていない）。
+
+#+begin_src ron
+(
+    selected_tab: Some("Reset"),
+    command_fg: Some("#BDBFCB"),
+    selection_bg: Some("#343742"),
+    selection_fg: Some("#BDBFCB"),
+    cmdbar_bg: Some("#0C0F1A"),
+    disabled_fg: Some("#656771"),
+    diff_line_add: Some("#9CB67D"),
+    diff_line_delete: Some("#F47171"),
+    diff_file_added: Some("#9CB67D"),
+    diff_file_removed: Some("#F05C60"),
+    diff_file_moved: Some("#A188C3"),
+    diff_file_modified: Some("#D6B476"),
+    commit_hash: Some("#B4647F"),
+    commit_time: Some("#A7A9B5"),
+    commit_author: Some("#788AD3"),
+    danger_fg: Some("#F05C60"),
+    push_gauge_bg: Some("#597BC0"),
+    push_gauge_fg: Some("#060914"),
+    tag_fg: Some("#D29146"),
+    branch_fg: Some("#85C7B8"),
+    block_title_focused: Some("#C6DFEC"),
+    syntax: Some("yorumi-abyss"),
+)
+#+end_src
+
+* tig のキー操作
+:PROPERTIES:
+:header-args: :tangle ../config/tig/config
+:END:
+
+** スクロール
+
+=git log= のページャーの less と同じキーでスクロールする。
+
+#+begin_src conf
+bind generic	f	move-page-down
+bind generic	b	move-page-up
+bind generic	d	move-half-page-down
+bind generic	u	move-half-page-up
+bind generic	g	move-first-line
+bind generic	G	move-last-line
+bind generic	<C-F>	move-page-down
+bind generic	<C-B>	move-page-up
+#+end_src
+
+** スクロールに取られたビュー
+
+スクロールに使ったキーに元々あったビューを、別のキーに移す。
+blame は =B= 、grep は =C-g= 。blob ビューには空いている大文字のキーがないので割り当てず、tree ビューから Enter で開く。
+
+main ビューは =G= がグラフ表示の切り替えになっていて、上の =G= （最後の行へ移動）が効かないので、main でも =G= を最後の行への移動にする。
+
+#+begin_src conf
+bind generic	B	view-blame
+bind generic	<C-G>	view-grep
+bind main	G	move-last-line
+#+end_src
+
+** 開く・閉じる
+
+開くキーは gitui に合わせる（ =o= で開く、 =O= でオプション）。
+=h= は gitui と同じく開いたビューを閉じる。
+main と status は一番上のビューで、 =view-close= だと tig が終了してしまうので、そこでは =back= にする。
+main で Enter を押すと、画面を分割せずにコミットの差分を全画面で開く。
+
+#+begin_src conf
+bind generic	o	enter
+bind generic	O	options
+bind generic	M	maximize
+bind generic	h	view-close
+bind main	h	back
+bind status	h	back
+bind generic	?	view-help
+bind main	<Enter>	view-diff
+#+end_src

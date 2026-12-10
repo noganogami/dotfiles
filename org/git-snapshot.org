@@ -1,0 +1,204 @@
+#+title: git-snapshot
+#+property: header-args :mkdirp yes
+
+作業ツリーのスナップショットを取って戻すコマンド。gitui で変更を捨てても、 =git snapshot restore= で取り戻せる。
+=bin/= のファイルは =just link= で =~/.local/bin= にリンクする。 =gitui= のラッパーが本物より先に見つかるよう、PATH では =~/.local/bin= を Homebrew より前に置く。
+
+* git-snapshot
+:PROPERTIES:
+:header-args: :tangle ../bin/git-snapshot
+:END:
+
+スナップショットは、追跡していないファイルも含めた作業ツリーを =git commit-tree= で作ったコミット。
+=refs/snapshots/worktree= の reflog に積むので、ブランチ・インデックス・stash・作業ツリーには触らない。
+=git snapshot list= に出る ={n}= は reflog の番号。
+
+=git commit-tree= は設定の identity で作者を記録する。設定から読めないときは、 [[file:git.org][git.org]] の =user.useConfigOnly= によりエラーになる。
+
+** 冒頭と使い方
+
+#+begin_src bash
+#!/bin/bash
+set -euo pipefail
+
+REF=refs/snapshots/worktree
+TMP_INDEX=""
+trap 'rm -f "$TMP_INDEX"' EXIT
+#+end_src
+
+#+begin_src bash
+usage() {
+  cat <<'EOF'
+usage: git snapshot [save] [-m <message>]
+       git snapshot list
+       git snapshot show <n>
+       git snapshot restore <n> -- <path>...
+       git snapshot restore <n> --all
+
+  save     Save the current working tree (tracked + untracked, not ignored).
+  list     List snapshots. <n> is the number in {n}.
+  show     Show what differs between snapshot <n> and the current working tree.
+  restore  Write files from snapshot <n> back to the working tree.
+           The current state is saved as a new snapshot first.
+EOF
+}
+#+end_src
+
+** 番号の解決と作業ツリーの tree
+
+一時インデックスに =git add -A= して =git write-tree= し、作業ツリー全体の tree を作る。
+本物のインデックスを写してから始めるので、変更のないファイルは stat の情報で読み飛ばせる。
+
+#+begin_src bash
+resolve() {
+  local n=$1
+  [[ $n =~ ^[0-9]+$ ]] || { echo "invalid snapshot number: $n" >&2; exit 1; }
+  git rev-parse --verify --quiet "$REF@{$n}" || { echo "no snapshot {$n}" >&2; exit 1; }
+}
+
+worktree_tree() {
+  local top gitdir tree
+  top=$(git rev-parse --show-toplevel)
+  gitdir=$(git rev-parse --absolute-git-dir)
+  TMP_INDEX=$(mktemp "${TMPDIR:-/tmp}/git-snapshot-index.XXXXXX")
+  if [[ -f $gitdir/index ]]; then cp "$gitdir/index" "$TMP_INDEX"; else rm -f "$TMP_INDEX"; fi
+  tree=$(cd "$top" && GIT_INDEX_FILE=$TMP_INDEX git add -A . && GIT_INDEX_FILE=$TMP_INDEX git write-tree)
+  rm -f "$TMP_INDEX"
+  echo "$tree"
+}
+#+end_src
+
+** save
+
+HEAD とも直前のスナップショットとも tree が同じなら、何も保存しない。
+
+#+begin_src bash
+save() {
+  local msg="snapshot"
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -m) msg=$2; shift 2 ;;
+      *) usage >&2; exit 1 ;;
+    esac
+  done
+
+  local tree head last
+  tree=$(worktree_tree)
+
+  head=$(git rev-parse --verify --quiet HEAD || true)
+  if [[ -n $head && $tree == "$(git rev-parse "$head^{tree}")" ]]; then
+    return 0
+  fi
+  last=$(git rev-parse --verify --quiet "$REF" || true)
+  if [[ -n $last && $tree == "$(git rev-parse "$last^{tree}")" ]]; then
+    return 0
+  fi
+
+  local commit
+  if [[ -n $head ]]; then
+    commit=$(git commit-tree "$tree" -p "$head" -m "$msg")
+  else
+    commit=$(git commit-tree "$tree" -m "$msg")
+  fi
+  git update-ref --create-reflog -m "$msg" "$REF" "$commit"
+  echo "saved snapshot {0}: $msg"
+}
+#+end_src
+
+** list と show
+
+#+begin_src bash
+list() {
+  git rev-parse --verify --quiet "$REF" >/dev/null || { echo "no snapshots"; return 0; }
+  local i=0 sha date msg
+  while IFS=$'\t' read -r sha date msg; do
+    local files="-"
+    if git rev-parse --verify --quiet "$sha^" >/dev/null; then
+      files=$(git diff --name-only "$sha^" "$sha" | wc -l | tr -d ' ')
+    fi
+    printf '{%d}\t%s\t%s\t(%s files changed from HEAD at that time)\n' "$i" "$date" "$msg" "$files"
+    i=$((i + 1))
+  done < <(git log -g --format='%H%x09%cd%x09%gs' --date=format:'%Y-%m-%d %H:%M:%S' "$REF")
+}
+
+show() {
+  [[ $# -eq 1 ]] || { usage >&2; exit 1; }
+  local sha
+  sha=$(resolve "$1")
+  echo "changes from snapshot {$1} to the working tree (- lines exist only in the snapshot):"
+  git diff --stat "$sha^{tree}" "$(worktree_tree)"
+}
+#+end_src
+
+** restore
+
+戻す前に、今の作業ツリーを新しいスナップショットとして保存する。
+
+#+begin_src bash
+restore() {
+  [[ $# -ge 2 ]] || { usage >&2; exit 1; }
+  local n=$1; shift
+  local sha
+  sha=$(resolve "$n")
+  local top
+  top=$(git rev-parse --show-toplevel)
+
+  save -m "before restore of {$n}"
+  case $1 in
+    --all) (cd "$top" && git restore --source="$sha" --worktree -- .) ;;
+    --) shift; [[ $# -gt 0 ]] || { usage >&2; exit 1; }
+        git restore --source="$sha" --worktree -- "$@" ;;
+    *) usage >&2; exit 1 ;;
+  esac
+  echo "restored from $(git log -1 --format=%h "$sha")"
+}
+#+end_src
+
+** サブコマンドの振り分け
+
+#+begin_src bash
+cmd=${1:-save}
+[[ $# -gt 0 ]] && shift
+case $cmd in
+  save) save "$@" ;;
+  list) list ;;
+  show) show "$@" ;;
+  restore) restore "$@" ;;
+  -h|--help|help) usage ;;
+  -m) save -m "$@" ;;
+  *) usage >&2; exit 1 ;;
+esac
+#+end_src
+
+* gitui のラッパー
+:PROPERTIES:
+:header-args: :tangle ../bin/gitui
+:END:
+
+PATH の中から自分以外の =gitui= を探し、スナップショットを保存してから起動する。
+保存に失敗しても警告を出して gitui は起動する。
+
+#+begin_src bash
+#!/bin/bash
+set -u
+
+self=$(realpath "$0")
+real=""
+while read -r candidate; do
+  if [[ $(realpath "$candidate") != "$self" ]]; then
+    real=$candidate
+    break
+  fi
+done < <(type -ap gitui)
+
+if [[ -z $real ]]; then
+  echo "gitui: executable not found in PATH" >&2
+  exit 127
+fi
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git snapshot save -m "gitui start" >/dev/null || echo "gitui: failed to save snapshot" >&2
+fi
+
+exec "$real" "$@"
+#+end_src

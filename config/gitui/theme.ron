@@ -1,4 +1,3 @@
-// Yorumi Abyss (palette: yorumicolors/yorumi.nvim)
 (
     selected_tab: Some("Reset"),
     command_fg: Some("#BDBFCB"),

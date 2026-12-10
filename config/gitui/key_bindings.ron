@@ -1,5 +1,3 @@
-// Vim style key bindings (base: gitui vim_style_key_config.ron)
-// Keys not listed here keep the defaults in src/keys/key_list.rs.
 (
     tab_toggle: Some(( code: Char('l'), modifiers: "CONTROL")),
     tab_toggle_reverse: Some(( code: Char('h'), modifiers: "CONTROL")),
@@ -8,7 +6,6 @@
     open_options: Some(( code: Char('O'), modifiers: "SHIFT")),
 
     move_left: Some(( code: Char('h'), modifiers: "")),
-    // move_right also opens the diff, folders and commit details; h goes back.
     move_right: Some(( code: Char('o'), modifiers: "")),
     move_up: Some(( code: Char('k'), modifiers: "")),
     move_down: Some(( code: Char('j'), modifiers: "")),
@@ -28,7 +25,6 @@
 
     edit_file: Some(( code: Char('I'), modifiers: "SHIFT")),
 
-    // status_reset_item stays on the default Shift+D: Shift+U is undo_commit on the same tab.
     diff_reset_lines: Some(( code: Char('u'), modifiers: "")),
     diff_stage_lines: Some(( code: Char('s'), modifiers: "")),
 

@@ -1,7 +1,4 @@
 #!/bin/bash
-# Save and restore snapshots of the working tree (including untracked files).
-# Snapshots are commits kept in the reflog of refs/snapshots/worktree, so
-# branches, the index, the stash and the working tree are left untouched.
 set -euo pipefail
 
 REF=refs/snapshots/worktree
@@ -30,13 +27,11 @@ resolve() {
   git rev-parse --verify --quiet "$REF@{$n}" || { echo "no snapshot {$n}" >&2; exit 1; }
 }
 
-# Prints the tree object of the current working tree (tracked + untracked, not ignored).
 worktree_tree() {
   local top gitdir tree
   top=$(git rev-parse --show-toplevel)
   gitdir=$(git rev-parse --absolute-git-dir)
   TMP_INDEX=$(mktemp "${TMPDIR:-/tmp}/git-snapshot-index.XXXXXX")
-  # Seeding from the real index lets `git add` reuse its stat cache.
   if [[ -f $gitdir/index ]]; then cp "$gitdir/index" "$TMP_INDEX"; else rm -f "$TMP_INDEX"; fi
   tree=$(cd "$top" && GIT_INDEX_FILE=$TMP_INDEX git add -A . && GIT_INDEX_FILE=$TMP_INDEX git write-tree)
   rm -f "$TMP_INDEX"

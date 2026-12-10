@@ -1,0 +1,242 @@
+#+title: WezTerm
+#+property: header-args :mkdirp yes
+
+* WezTerm
+:PROPERTIES:
+:header-args: :tangle ../config/wezterm/wezterm.lua
+:END:
+
+#+begin_src lua
+local wezterm = require 'wezterm'
+local config = wezterm.config_builder()
+local act = wezterm.action
+#+end_src
+
+** 見た目と入力
+
+配色は =config/wezterm/colors/= にある Yorumi の 4 種類（Mist・Abyss・Kraken・Shade）から選ぶ。
+WezTerm は設定ファイルの隣の =colors/= を自動で読む。配色ファイルはデータなので org にはしていない。
+フォントは HackGen Console NF（ [[file:packages.org][packages.org]] で入れる）。
+
+背景画像と背景の透過は使っていない。使うときはコメントを外す。
+
+#+begin_src lua
+config.color_scheme = 'Yorumi Abyss'
+
+-- config.window_background_image = wezterm.home_dir .. '/.config/wezterm/images/divergence-meter.jpg'
+-- config.window_background_opacity = 0.2
+
+config.font = wezterm.font("HackGen Console NF")
+config.use_ime = true
+#+end_src
+
+** ウィンドウ
+
+余白をなくし、全画面は macOS ネイティブのフルスクリーンを使う。
+
+#+begin_src lua
+config.window_padding = {
+    left = 0,
+    right = 0,
+    top = 0,
+    bottom = 0,
+}
+config.native_macos_fullscreen_mode = true
+#+end_src
+
+** キー操作
+
+リーダーキーは =Ctrl+q= 。 [[file:tmux.org][tmux]] のプレフィックス（ =Alt+q= ）とは別のキーにしている。
+
+| キー               | 動作                                  |
+|--------------------+---------------------------------------|
+| =c=                | 新しいタブ                            |
+| =s= / =v=          | 上下 / 左右に分割                     |
+| =h= =j= =k= =l=    | ペインを移動                          |
+| =z=                | ペインの最大化を切り替える            |
+| =[=                | コピーモード                          |
+| =p=                | クリップボードから貼り付け            |
+| =q=                | ペインを閉じる（確認あり）            |
+| =w=                | ワークスペースを選ぶ・新しく作る      |
+| =1= 〜 =8=         | そのタブへ移動                        |
+| =F1= 〜 =F8=       | 今のタブをその位置へ動かす            |
+
+#+begin_src lua
+config.leader = { key = 'q', mods = 'CTRL', timeout_milliseconds = 1000 }
+config.keys = {
+    {
+        key = 'c',
+        mods = 'LEADER',
+        action = act.SpawnTab 'CurrentPaneDomain',
+    },
+    {
+        mods   = "LEADER",
+        key    = "s",
+        action = act.SplitVertical { domain = 'CurrentPaneDomain' }
+    },
+    {
+        mods   = "LEADER",
+        key    = "v",
+        action = act.SplitHorizontal { domain = 'CurrentPaneDomain' }
+    },
+    {
+        mods   = 'LEADER',
+        key    = "h",
+        action = act.ActivatePaneDirection 'Left',
+    },
+    {
+        mods   = 'LEADER',
+        key    = "l",
+        action = act.ActivatePaneDirection 'Right',
+    },
+    {
+        mods   = 'LEADER',
+        key    = "k",
+        action = act.ActivatePaneDirection 'Up',
+    },
+    {
+        mods   = 'LEADER',
+        key    = "j",
+        action = act.ActivatePaneDirection 'Down',
+    },
+    {
+        mods = 'LEADER',
+        key = 'z',
+        action = act.TogglePaneZoomState,
+    },
+    {
+        mods   = 'LEADER',
+        key    = "[",
+        action = act.ActivateCopyMode,
+    },
+    {
+        mods = 'LEADER',
+        key = 'p',
+        action = act.PasteFrom 'Clipboard'
+    },
+    {
+        mods = 'LEADER',
+        key = 'q',
+        action = wezterm.action.CloseCurrentPane { confirm = true },
+    },
+#+end_src
+
+*** ワークスペースの選択
+
+=w= で、今あるワークスペースと「Create new Workspace」の一覧を出す。
+既存のものを選ぶとそこへ切り替え、「Create new Workspace」を選ぶと名前を入力して新しいワークスペースを作る。
+一覧でも名前の入力でも、Esc で何もせずに閉じる。
+
+#+begin_src lua
+    {
+        mods = 'LEADER',
+        key = 'w',
+        action = wezterm.action_callback(function(window, pane)
+            local workspaces = {}
+            for i, name in ipairs(wezterm.mux.get_workspace_names()) do
+                table.insert(workspaces, {
+                    id = name,
+                    label = string.format("Swhich to Workspace: %s", name),
+                })
+            end
+            table.insert(workspaces, {
+                id = "CREATE",
+                label = "Create new Workspace",
+            })
+            local active = window:active_workspace()
+            window:perform_action(
+                act.InputSelector {
+                    action = wezterm.action_callback(
+                        function(inner_window, inner_pane, id, label)
+                            if not id and not label then
+                                wezterm.log_info 'cancelled'
+                            elseif id == "CREATE" then
+                                inner_window:perform_action(
+                                    act.PromptInputLine {
+                                        description = wezterm.format {
+                                            { Attribute = { Intensity = 'Bold' } },
+                                            { Foreground = { AnsiColor = 'Fuchsia' } },
+                                            { Text = 'Enter name for new workspace' },
+                                        },
+                                        action = wezterm.action_callback(function(prompt_window, prompt_pane, line)
+                                            if line then
+                                                wezterm.log_info 'created'
+                                                wezterm.log_info('name: ' .. line)
+                                                prompt_window:perform_action(
+                                                    act.SwitchToWorkspace {
+                                                        name = line,
+                                                    },
+                                                    prompt_pane
+                                                )
+                                            end
+                                        end),
+                                    },
+                                    inner_pane
+                                )
+                            else
+                                wezterm.log_info('name: ' .. id)
+                                inner_window:perform_action(
+                                    act.SwitchToWorkspace {
+                                        name = id,
+                                    },
+                                    inner_pane
+                                )
+                            end
+                        end
+                    ),
+                    title = 'Choose Workspace',
+                    choices = workspaces,
+                    fuzzy = false,
+                    description = string.format("Select or make a workspace (current is '%s')", active),
+                },
+                pane
+            )
+        end),
+    },
+}
+#+end_src
+
+*** タブの移動
+
+=1= 〜 =8= でそのタブへ移り、 =F1= 〜 =F8= で今のタブをその位置へ動かす。
+
+#+begin_src lua
+for i = 1, 8 do
+    table.insert(config.keys, {
+        mods = 'LEADER',
+        key = tostring(i),
+        action = act.ActivateTab(i - 1),
+    })
+    table.insert(config.keys, {
+        mods = 'LEADER',
+        key = 'F' .. tostring(i),
+        action = act.MoveTab(i - 1),
+    })
+end
+#+end_src
+
+** 起動時の全画面化
+
+起動時にウィンドウを全画面にする処理。今は使っていない。
+
+#+begin_src lua
+-- wezterm.on('gui-startup', function(cmd)
+--     local _, pane, window = wezterm.mux.spawn_window(cmd or {})
+--     local gui_window = window:gui_window();
+--     gui_window:perform_action(wezterm.action.ToggleFullScreen, pane)
+-- end)
+#+end_src
+
+** Windows
+
+Windows では WSL の Ubuntu を既定のドメインにする。
+
+#+begin_src lua
+if wezterm.target_triple == 'x86_64-pc-windows-msvc' then
+    config.default_domain = 'WSL:Ubuntu'
+end
+#+end_src
+
+#+begin_src lua
+return config
+#+end_src

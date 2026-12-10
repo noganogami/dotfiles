@@ -1,4 +1,3 @@
-# Scrolling keys follow less (the pager of git log).
 bind generic	f	move-page-down
 bind generic	b	move-page-up
 bind generic	d	move-half-page-down
@@ -8,24 +7,15 @@ bind generic	G	move-last-line
 bind generic	<C-F>	move-page-down
 bind generic	<C-B>	move-page-up
 
-# Views displaced from the keys above.
-# The blob view has no free uppercase key; Enter opens it from the tree view.
 bind generic	B	view-blame
 bind generic	<C-G>	view-grep
-
-# main binds G to the graph toggle, which would shadow the generic G.
 bind main	G	move-last-line
 
-# Opening keys follow gitui (config/gitui/key_bindings.ron).
 bind generic	o	enter
 bind generic	O	options
 bind generic	M	maximize
-# h closes the opened view like gitui; main and status are top-level views,
-# where view-close would quit tig.
 bind generic	h	view-close
 bind main	h	back
 bind status	h	back
 bind generic	?	view-help
-
-# Enter in main opens the commit diff in full screen instead of a split.
 bind main	<Enter>	view-diff

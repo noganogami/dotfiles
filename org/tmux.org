@@ -1,0 +1,69 @@
+#+title: tmux
+#+property: header-args :mkdirp yes
+
+* tmux
+:PROPERTIES:
+:header-args: :tangle ../tmux.conf
+:END:
+
+=just link= で =~/.tmux.conf= にリンクする。プレフィックスは [[file:wezterm.org][WezTerm]] のリーダーキー（ =Ctrl+q= ）と別のキーにしている。
+
+** プレフィックスとウィンドウの分割
+
+プレフィックスは =Alt+q= 。分割と新しいウィンドウは、今のペインのディレクトリで開く。
+
+#+begin_src tmux
+set -g prefix M-q
+unbind C-b
+
+bind '"' split-window -c "#{pane_current_path}"
+bind % split-window -h -c "#{pane_current_path}"
+bind c new-window -c "#{pane_current_path}"
+#+end_src
+
+** 端末とステータスライン
+
+True Color を有効にし、ステータスラインを上に出す。ウィンドウとペインの番号は 1 から数える。
+
+#+begin_src tmux
+set -g default-terminal "tmux-256color"
+set-option -ga terminal-overrides ",$TERM:Tc"
+
+set -g status-position top
+
+
+set -g base-index 1
+setw -g pane-base-index 1
+#+end_src
+
+** ペインの移動とコピーモード
+
+ペインは =h= =j= =k= =l= で移動する。コピーモードは vi のキーで、 =v= で選択、 =V= で行選択、 =C-v= で矩形選択。
+
+#+begin_src tmux
+bind h select-pane -L
+bind j select-pane -D
+bind k select-pane -U
+bind l select-pane -R
+
+
+setw -g mode-keys vi
+
+bind -T copy-mode-vi v send -X begin-selection
+bind -T copy-mode-vi V send -X select-line
+bind -T copy-mode-vi C-v send -X rectangle-toggle
+#+end_src
+
+** クリップボード
+
+コピーと貼り付けを、macOS では pbcopy / pbpaste、Linux では xsel につなぐ。
+
+#+begin_src tmux
+if-shell "uname | grep -q Darwin" "bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel 'pbcopy'"
+if-shell "uname | grep -q Linux" "bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel 'xsel -bi'" 
+
+if-shell "uname | grep -q Darwin" "bind p run 'pbpaste | tmux load-buffer - && tmux paste-buffer'"
+if-shell "uname | grep -q Linux" "bind p run 'xsel -bo | tmux load-buffer - && tmux paste-buffer'"
+
+set-option -sg escape-time 10
+#+end_src

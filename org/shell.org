@@ -1,0 +1,50 @@
+#+title: シェル
+#+property: header-args :mkdirp yes
+
+zsh のプラグインは sheldon で管理する。
+=just link= が =~/.zshrc= に =eval "$(sheldon source)"= を書き足し、起動時にプラグインを読み込む。
+
+* sheldon のプラグイン
+:PROPERTIES:
+:header-args: :tangle ../config/sheldon/plugins.toml
+:END:
+
+=sheldon add= や =sheldon remove= は生成ファイルを直接書き換えるので使わず、ここを編集して =just tangle= する。
+
+#+begin_src toml
+shell = "zsh"
+
+[plugins]
+#+end_src
+
+** 入力中のコマンドの補完候補
+
+履歴から、入力中のコマンドの続きを薄い文字で出す。
+
+#+begin_src toml
+[plugins.zsh-autosuggestions]
+github = "zsh-users/zsh-autosuggestions"
+#+end_src
+
+** シンタックスハイライト
+
+#+begin_src toml
+[plugins.zsh-syntax-highlighting]
+github = "zsh-users/zsh-syntax-highlighting"
+#+end_src
+
+** プロンプト
+
+#+begin_src toml
+[plugins.powerlevel10k]
+github = "romkatv/powerlevel10k"
+#+end_src
+
+** 補完定義の追加
+
+zsh に標準で入っていないコマンドの補完定義。
+
+#+begin_src toml
+[plugins.zsh-completions]
+github = "zsh-users/zsh-completions"
+#+end_src

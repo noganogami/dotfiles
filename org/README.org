@@ -6,12 +6,24 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 
 * org ファイルと書き出し先
 
-| org             | 書き出し先                                     |
-|-----------------+------------------------------------------------|
-| [[file:git.org]] | =config/git/{config,private,ignore,template}= |
+| org                       | 書き出し先                                                           |
+|---------------------------+----------------------------------------------------------------------|
+| [[file:git.org]]          | =config/git/{config,private,ignore,template}=                       |
+| [[file:git-tui.org]]      | =config/gitui/{key_bindings,theme}.ron= 、 =config/tig/config=      |
+| [[file:git-snapshot.org]] | =bin/git-snapshot= 、 =bin/gitui=                                   |
+| [[file:wezterm.org]]      | =config/wezterm/wezterm.lua=                                        |
+| [[file:tmux.org]]         | =tmux.conf=                                                         |
+| [[file:alacritty.org]]    | =config/alacritty/alacritty.toml=                                   |
+| [[file:shell.org]]        | =config/sheldon/plugins.toml=                                       |
+| [[file:packages.org]]     | =Brewfile= 、 =prototools=                                          |
 
-ここにない設定ファイルは、ファイルを直接編集する。
-アプリが自分で書き換えるファイル（karabiner、skk の辞書など）と nvim の設定は org にしない。
+ここにない設定ファイルは、ファイルを直接編集する。org にしないのは次のもの。
+
+- アプリが自分で書き換えるファイル（ =config/karabiner/= 、 =skk/= の辞書）
+- 手で書く設定ではないデータ（ =config/wezterm/colors/= の配色、 =config/gitui/yorumi-abyss.tmTheme= ）
+- nvim の設定（ =config/nvim/= ）
+- org で包む意味の薄いもの（ =config/codex/AGENTS.md= 、Windows 用の =config/komorebi/= 、1 行の =vimrc= ）
+- 書き出しの仕組みそのもの（ =justfile= 、 =install.sh= 、 =scripts/= ）
 
 * 書き方
 
@@ -26,7 +38,11 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
   nvim-orgmode は一番近い見出しの =header-args= だけを使い、親の見出しの指定とは組み合わせない。
   小見出しに書くと、親の書き出し先が消える。
 - 書き出し先は org ファイルからの相対パス（ =../= から始める）で書く。
-- 同じファイルへ書き出すブロックの間には空行が 1 行入る。元のファイルの空行の位置でブロックを分ける。
+- 同じファイルへ書き出すブロックの間には空行が 1 行入る。
+- 設定の説明は org の本文に書き、コードブロックにはコメントを書かない。
+  ツールが自動で書いたコメントも持ち込まない。
+  コミットメッセージのテンプレートのように、コメントそのものが設定の中身であるものは例外。
+- 今は使わないが、コメントを外せば使える設定はコメントアウトのまま残してよい。何のための設定かは本文に書く。
 - =#!= で始まるファイルには実行権限が付く。
 
 * 使い方

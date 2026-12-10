@@ -40,14 +40,24 @@ cd ~/dotfiles
 | `just link` | 設定ファイル（`config/*`, `vimrc`, `tmux.conf` 等）を `~/.config` 等にリンクのみ行います。 |
 | `just update <name>` | 指定したツールを更新（またはインストール）します。 |
 | `just install-tools` | `Brewfile` と `proto` に記載されたツールをインストールします。 |
+| `just tangle` | `org/*.org` から設定ファイルを書き出します。 |
+| `just check` | `org/*.org` から書き出す内容と現在の設定ファイルの差分を表示します（書き換えはしません）。 |
+
+## 📝 org から書き出す設定ファイル
+
+git・ターミナル・シェル・パッケージなど、手で書く設定ファイルの多くは `org/*.org` のソースブロックが元です。
+これらのファイルは直接編集せず、org を編集して `just tangle` を実行します。どのファイルが対象かは [org/README.org](org/README.org) にあります。
 
 ## 📁 構成
 
 - **`config/`**: 各ツールの設定ディレクトリ。`~/.config/` 以下に動的にシンボリックリンクが張られます。
   - `nvim`, `wezterm`, `git`, `sheldon`, `alacritty`, `karabiner`
+- **`org/`**: 設定ファイルの元になる org ファイル。
+- **`bin/`**: 自作のコマンド。`~/.local/bin` にリンクされます。
 - **`scripts/`**: 管理用の補助スクリプト。
   - `link_configs.sh`: 設定ファイルのリンク処理。
   - `install_nvim_nightly.sh`: OS と CPU アーキテクチャに応じた Neovim Nightly のインストール。
+  - `tangle.lua`: org ファイルから設定ファイルを書き出す処理。
 - **`justfile`**: コマンドランナー。日常的なタスクを定義。
 - **`Brewfile`**: Homebrew で管理するパッケージ一覧。
 - **`prototools`**: [proto](https://moonrepo.dev/proto) で管理するランタイム設定。
