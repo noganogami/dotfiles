@@ -22,7 +22,6 @@ repo = 'vim-airline/vim-airline-themes'
 repo = 'prabirshrestha/vim-lsp'
 hook_add = '''
   autocmd BufWritePre *.py,*.go execute('LspDocumentFormatSync')
-  autocmd BufWritePre *.ts,*.tsx execute('LspDocumentFormatSync --server=efm-langserver')
   autocmd BufWritePre *.go execute('LspCodeActionSync source.organizeImports')
   nnoremap <silent> gd :LspDefinition<CR>
   nnoremap <silent> gi :LspImplementation<CR>

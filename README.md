@@ -44,7 +44,7 @@ cd ~/dotfiles
 ## 📁 構成
 
 - **`config/`**: 各ツールの設定ディレクトリ。`~/.config/` 以下に動的にシンボリックリンクが張られます。
-  - `nvim`, `wezterm`, `git`, `sheldon`, `alacritty`, `karabiner`, `efm-langserver`
+  - `nvim`, `wezterm`, `git`, `sheldon`, `alacritty`, `karabiner`
 - **`scripts/`**: 管理用の補助スクリプト。
   - `link_configs.sh`: 設定ファイルのリンク処理。
   - `install_nvim_nightly.sh`: OS と CPU アーキテクチャに応じた Neovim Nightly のインストール。
