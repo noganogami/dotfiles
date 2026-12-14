@@ -59,6 +59,7 @@ git・ターミナル・シェル・パッケージなど、手で書く設定�
   - `link_configs.sh`: 設定ファイルのリンク処理。
   - `install_nvim_nightly.sh`: OS と CPU アーキテクチャに応じた Neovim Nightly のインストール。
   - `tangle.lua`: org ファイルから設定ファイルを書き出す処理。
+  - `tangle-init.lua`: 書き出しのときに nvim を起動するための最小の設定。
 - **`justfile`**: コマンドランナー。日常的なタスクを定義。
 - **`Brewfile`**: Homebrew で管理するパッケージ一覧。
 - **`prototools`**: [proto](https://moonrepo.dev/proto) で管理するランタイム設定。

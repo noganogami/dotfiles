@@ -54,6 +54,8 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 - =just tangle-force= ：直接の書き換えを捨てて、org から書き出す。
 - =just check= ：org と一致しないファイルの差分を、直接書き換えられたのか、org の変更をまだ書き出していないのかと合わせて表示する。ファイルは書き換えない。
 
+=just tangle= は nvim の設定を読まずに nvim を起動し、dpp がインストールした orgmode だけを読み込む（ =scripts/tangle-init.lua= ）。
+
 前回書き出した内容は =.git/org-tangle-state.json= に記録する（リポジトリには入らない）。記録がなければ、コミットされている版と比べる。
 
 Neovim の =<leader>obt= （nvim-orgmode の tangle）は使わない。
