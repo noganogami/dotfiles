@@ -5,7 +5,7 @@ import {
   Dpp,
   Plugin,
 } from "https://deno.land/x/dpp_vim@v0.2.0/types.ts";
-import { Denops, fn } from "https://deno.land/x/dpp_vim@v0.2.0/deps.ts";
+import { Denops } from "https://deno.land/x/dpp_vim@v0.2.0/deps.ts";
 
 export class Config extends BaseConfig {
   override async config(args: {
@@ -22,22 +22,14 @@ export class Config extends BaseConfig {
 
     const configDir = await args.denops.call("stdpath", "config") as string;
     const tomlDir = `${configDir}/toml`;
-    const isNvim = await fn.has(args.denops, "nvim");
-
     const tomls = [
       { path: `${tomlDir}/dpp.toml`, lazy: false },
       { path: `${tomlDir}/dein.toml`, lazy: false },
       { path: `${tomlDir}/ddu.toml`, lazy: false },
       { path: `${tomlDir}/dein_lazy.toml`, lazy: true },
+      { path: `${tomlDir}/nvim.toml`, lazy: false },
+      { path: `${tomlDir}/nvim_lazy.toml`, lazy: true },
     ];
-
-    if (isNvim) {
-      tomls.push({ path: `${tomlDir}/nvim.toml`, lazy: false });
-      tomls.push({ path: `${tomlDir}/nvim_lazy.toml`, lazy: true });
-    } else {
-      tomls.push({ path: `${tomlDir}/vim.toml`, lazy: false });
-      tomls.push({ path: `${tomlDir}/vim_lazy.toml`, lazy: true });
-    }
 
     const recordPlugins: Record<string, Plugin> = {};
     const ftplugins: Record<string, string> = {};

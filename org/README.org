@@ -22,7 +22,7 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 - アプリが自分で書き換えるファイル（ =config/karabiner/= 、 =skk/= の辞書）
 - 手で書く設定ではないデータ（ =config/wezterm/colors/= の配色、 =config/gitui/yorumi-abyss.tmTheme= ）
 - nvim の設定（ =config/nvim/= ）
-- org で包む意味の薄いもの（ =config/codex/AGENTS.md= 、Windows 用の =config/komorebi/= 、1 行の =vimrc= ）
+- org で包む意味の薄いもの（ =config/codex/AGENTS.md= 、Windows 用の =config/komorebi/= ）
 - 書き出しの仕組みそのもの（ =justfile= 、 =install.sh= 、 =scripts/= ）
 
 * 書き方

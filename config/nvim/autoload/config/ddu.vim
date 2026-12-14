@@ -38,9 +38,9 @@ function! s:ddu_ui_default_settings() abort
       \     },
       \   }
 
-  let ff_params = has('nvim')? s:join_dict(ff_config, floating_config): ff_config
+  let ff_params = extend(deepcopy(ff_config), floating_config)
 
-  let filer_params = has('nvim')? {
+  let filer_params = {
       \     'sort': 'filename',
       \     'split': 'floating',
       \     'floatingTitle': 'Filer',
@@ -63,8 +63,6 @@ function! s:ddu_ui_default_settings() abort
       \       'floating': 'Normal',
       \       'floatingBorder': 'Statement',
       \     },
-      \   } : {
-      \     'sort': 'filename',
       \   }
 
 
@@ -115,12 +113,6 @@ function! s:ddu_ui_default_settings() abort
       \     },
       \   }
       \ })
-endfunction
-
-function! s:join_dict(dict1, dict2) abort
-  let res = deepcopy(a:dict1)
-  call extend(res, a:dict2)
-  return res
 endfunction
 
 function! s:ddu_ff_settings() abort

@@ -5,12 +5,11 @@ echo "Linking configuration files..."
 
 # Ensure target directories exist
 mkdir -p ~/.config
-mkdir -p ~/.vim
 mkdir -p ~/.proto
 
 # 1. Link root dotfiles (individual files)
 # Add any root-level dotfiles here
-root_files=("vimrc" "tmux.conf")
+root_files=("tmux.conf")
 for file in "${root_files[@]}"; do
   if [ -e "$file" ]; then
     echo "Linking ~/.$file"
@@ -31,26 +30,18 @@ for path in config/*; do
   fi
 done
 
-# 3. Neovim/Vim internal structure (compatibility)
-echo "Setting up Neovim/Vim internal links..."
-ln -sf ~/.config/nvim/autoload ~/.vim/
-ln -sf ~/.config/nvim/denops ~/.vim/
-ln -sf ~/.config/nvim/rc ~/.vim/
-ln -sf ~/.config/nvim/toml ~/.vim/
-ln -sf ~/.config/nvim/plugin ~/.vim/ 2>/dev/null || true
-
-# 4. link proto config
-echo "Setting up Neovim/Vim internal links..."
+# 3. link proto config
+echo "Linking ~/.proto/.prototools"
 ln -sf ~/dotfiles/prototools ~/.proto/.prototools
 
-# 5. Link commands in bin/ to ~/.local/bin (must precede Homebrew in PATH)
+# 4. Link commands in bin/ to ~/.local/bin (must precede Homebrew in PATH)
 echo "Linking commands in bin/ to ~/.local/bin"
 mkdir -p ~/.local/bin
 for path in bin/*; do
   ln -sf ~/dotfiles/"$path" ~/.local/bin/
 done
 
-# 6. Zsh integration for Sheldon
+# 5. Zsh integration for Sheldon
 if [ -f ~/.zshrc ]; then
   if ! grep -q "eval \"\$(sheldon source)\"" ~/.zshrc; then
     echo "Adding sheldon to .zshrc"

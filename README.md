@@ -4,7 +4,7 @@
 
 ### ⌨️ 主な管理対象
 
-- **Editor**: Neovim (Nightly) / Vim
+- **Editor**: Neovim (Nightly)
 - **Terminal**: WezTerm
 - **Shell**: Zsh (Sheldon でプラグイン管理)
 - **Multiplexer**: tmux
@@ -37,7 +37,7 @@ cd ~/dotfiles
 | :--- | :--- |
 | `just sync` | **推奨**: 設定ファイルのリンク(`link`)とツール一式のリフレッシュ(`update all`)を両方行います。 |
 | `just update` | `Brewfile` のパッケージ、`proto` ツール、Neovim Nightly を更新します。(`just update all` と同等) |
-| `just link` | 設定ファイル（`config/*`, `vimrc`, `tmux.conf` 等）を `~/.config` 等にリンクのみ行います。 |
+| `just link` | 設定ファイル（`config/*`, `tmux.conf` 等）を `~/.config` 等にリンクのみ行います。 |
 | `just update <name>` | 指定したツールを更新（またはインストール）します。 |
 | `just install-tools` | `Brewfile` と `proto` に記載されたツールをインストールします。 |
 | `just tangle` | `org/*.org` から設定ファイルを書き出します。設定ファイルが直接書き換えられていれば、差分を表示して止まります。 |
