@@ -1,6 +1,8 @@
 -- tangle.lua を動かすための最小の init。
 -- nvim の設定（config/nvim）も org から書き出すので、その設定を読まずに起動する。
--- orgmode と org のパーサーは、dpp がインストールした場所から読む。
+-- orgmode は dpp がインストールした場所から読む。
+-- org のパーサーは orgmode のディレクトリに置く（なければ orgmode が初回にビルドして入れる）。
+-- dpp の state ごとに作り直される ~/.cache/dpp/nvim/.dpp のパーサーは使わない。
 
 local dpp_dir = vim.fn.expand('~/.cache/dpp')
 local orgmode_dir = dpp_dir .. '/repos/github.com/nvim-orgmode/orgmode'
@@ -11,7 +13,6 @@ if vim.fn.isdirectory(orgmode_dir) == 0 then
 end
 
 vim.opt.runtimepath:prepend(orgmode_dir)
-vim.opt.runtimepath:append(dpp_dir .. '/nvim/.dpp')
 
 require('orgmode').setup({})
 

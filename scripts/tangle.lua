@@ -1,6 +1,6 @@
 -- org ファイルのソースブロックを nvim-orgmode の tangle で書き出す。
 --
---   ORG_FILES="org/a.org org/b.org" nvim --headless -c "luafile scripts/tangle.lua"
+--   ORG_FILES="org/a.org org/b.org" nvim --headless --clean -n -u scripts/tangle-init.lua -c "luafile scripts/tangle.lua"
 --
 -- まず全部の書き出し先について org から作る内容を求め、ファイルはいったん元に戻す。
 -- そのうえで、書き出し先が前回書き出した内容から直接書き換えられていれば、何も書かずに止まる
@@ -116,6 +116,25 @@ local function show_diff(entry, label)
   end
 end
 
+-- いくつもの org が同じファイルへ書き出すときは、ORG_FILES の順に空行 1 行をはさんでつなげる。
+local function merge_by_path(entries)
+  local merged, by_path = {}, {}
+  for _, entry in ipairs(entries) do
+    local first = by_path[entry.path]
+    if first then
+      vim.list_extend(first.output.lines, entry.output.lines)
+      first.org = first.org .. '、' .. entry.org
+    else
+      by_path[entry.path] = entry
+      table.insert(merged, entry)
+    end
+  end
+  table.sort(merged, function(a, b)
+    return a.path < b.path
+  end)
+  return merged
+end
+
 local function compute_outputs()
   local Tangle = require('orgmode.babel.tangle')
   local entries = {}
@@ -140,10 +159,7 @@ local function compute_outputs()
       error(err, 0)
     end
   end
-  table.sort(entries, function(a, b)
-    return a.path < b.path
-  end)
-  return entries
+  return merge_by_path(entries)
 end
 
 local function run()
