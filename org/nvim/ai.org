@@ -1,0 +1,37 @@
+#+title: Neovim の AI
+#+property: header-args :mkdirp yes
+
+- nvim-aibo：AI のコマンドラインツールを Neovim の端末で動かし、入力は浮かせたウィンドウで書く。
+- aider.nvim： =:AiderOpen= で aider を開く。aider に渡すファイルは、開いているバッファに合わせて自動で増減する。
+- copilot.vim：挿入モードに入ったときに読み込み、GitHub Copilot の補完を出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+lua_source = '''
+  local status, aibo = pcall(require, 'aibo')
+  if status then
+    aibo.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'joshuavial/aider.nvim'
+depends = ['denops.vim']
+on_cmd = 'AiderOpen'
+lua_source = '''
+  local status, aider = pcall(require, 'aider')
+  if status then
+    aider.setup({
+      auto_manage_context = true,
+      default_bindings = true,
+    })
+  end
+'''
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'github/copilot.vim'
+on_event = 'InsertEnter'
+#+end_src

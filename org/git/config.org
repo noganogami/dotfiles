@@ -8,7 +8,7 @@ git の設定。 =config/git/= は =~/.config/git/= にリンクされ、git が
 
 * 本体の設定
 :PROPERTIES:
-:header-args: :tangle ../config/git/config
+:header-args: :tangle ../../config/git/config
 :END:
 
 ** エディタと差分・マージツール
@@ -68,7 +68,7 @@ remote が個人の GitHub アカウントのリポジトリでは、 =includeIf
 
 * 個人の identity
 :PROPERTIES:
-:header-args: :tangle ../config/git/private
+:header-args: :tangle ../../config/git/private
 :END:
 
 [[*LFS・identity・認証][本体の設定]] から読み込まれる。
@@ -83,7 +83,7 @@ remote が個人の GitHub アカウントのリポジトリでは、 =includeIf
 
 * グローバル ignore
 :PROPERTIES:
-:header-args: :tangle ../config/git/ignore
+:header-args: :tangle ../../config/git/ignore
 :END:
 
 どのリポジトリでも追跡しないファイル。
@@ -101,7 +101,7 @@ Vim のスワップファイルと、Claude Code がリポジトリ内に作る�
 
 * コミットメッセージのテンプレート
 :PROPERTIES:
-:header-args: :tangle ../config/git/template
+:header-args: :tangle ../../config/git/template
 :END:
 
 =commit.template= で指定している。gitmoji 付きの Conventional Commits の書き方を、コメントとしてエディタに出す。

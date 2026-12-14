@@ -1,4 +1,75 @@
 [[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+lua_source = '''
+  local status, aibo = pcall(require, 'aibo')
+  if status then
+    aibo.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'joshuavial/aider.nvim'
+depends = ['denops.vim']
+on_cmd = 'AiderOpen'
+lua_source = '''
+  local status, aider = pcall(require, 'aider')
+  if status then
+    aider.setup({
+      auto_manage_context = true,
+      default_bindings = true,
+    })
+  end
+'''
+
+[[plugins]]
+repo =  'Shougo/ddu.vim'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-ff'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-filer'
+
+[[plugins]]
+repo = 'ryota2357/ddu-column-icon_filename'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file_rec'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-buffer'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-register'
+
+[[plugins]]
+repo = 'lambdalisue/mr.vim'
+
+[[plugins]]
+repo = 'kuuote/ddu-source-mr'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_substring'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_hidden'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-sorter_alpha'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-word'
+
+# [[plugins]]
+# repo = 'lambdalisue/ddu-source-gin'
+
+[[plugins]]
 repo = 'Shougo/dpp.vim'
 
 [[plugins]]
@@ -12,6 +83,174 @@ repo = 'Shougo/dpp-ext-lazy'
 
 [[plugins]]
 repo = 'Shougo/dpp-protocol-git'
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter'
+
+[[plugins]]
+repo = 'Wansmer/treesj'
+depends = ['nvim-treesitter']
+lua_source = '''
+  local status, treesj = pcall(require, 'treesj')
+  if status then
+    treesj.setup({
+      use_default_keymaps = false,
+    })
+    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
+  end
+'''
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter-context'
+
+[[plugins]]
+repo = 'JoosepAlviste/nvim-ts-context-commentstring'
+
+[[plugins]]
+repo = 'numToStr/Comment.nvim'
+lua_source = '''
+  local status, comment = pcall(require, 'Comment')
+  if status then
+    comment.setup {
+      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
+    }
+  end
+'''
+
+[[plugins]]
+repo = 'windwp/nvim-ts-autotag'
+lua_source = '''
+  local status, autotag = pcall(require, 'nvim-ts-autotag')
+  if status then
+    autotag.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'mattn/emmet-vim'
+hook_add = '''
+  let g:user_emmet_settings = {
+  \  'variables': {'lang': 'ja'},
+  \  'jsx': {'is_jsx': 1},
+  \  'tsx': {'is_tsx': 1},
+  \}
+'''
+
+[[plugins]]
+repo = 'tpope/vim-surround'
+
+[[plugins]]
+repo = 'tpope/vim-repeat'
+
+[[plugins]]
+repo = 'tpope/vim-speeddating'
+
+[[plugins]]
+repo = 'andymass/vim-matchup'
+
+[[plugins]]
+repo = 'simeji/winresizer'
+hook_add = '''
+  let g:winresizer_start_key = '<C-t>'
+  let g:winresizer_vert_resize = 3
+'''
+
+[[plugins]]
+repo = 'kana/vim-fakeclip'
+
+[[plugins]]
+repo = 'djoshea/vim-autoread'
+
+[[plugins]]
+repo = 'lambdalisue/gin.vim'
+depends = ['denops.vim']
+on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
+hook_source = 'call config#gin#init()'
+hook_add = '''
+  nnoremap <Leader>gs <Cmd>GinStatus<CR>
+  nnoremap <Leader>gc <Cmd>Gin commit<CR>
+  nnoremap <Leader>ga <Cmd>Gin add .<CR>
+  nnoremap <Leader>gp <Cmd>Gin push<CR>
+  nnoremap <Leader>gl <Cmd>GinLog<CR>
+  nnoremap <Leader>gd <Cmd>GinDiff<CR>
+  nnoremap <Leader>gb <Cmd>GinBranch<CR>
+'''
+
+[[plugins]]
+repo = 'lambdalisue/guise.vim'
+depends = ['denops.vim']
+
+[[plugins]]
+repo = 'lewis6991/gitsigns.nvim'
+on_event = 'BufRead'
+lua_source = '''
+  local status, gitsigns = pcall(require, 'gitsigns')
+  if status then
+    gitsigns.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'nanotee/sqls.nvim'
+
+[[plugins]]
+repo = 'Shougo/ddc-source-lsp'
+
+[[plugins]]
+repo = 'uga-rosa/ddc-source-lsp-setup'
+
+[[plugins]]
+repo = 'neovim/nvim-lspconfig'
+
+[[plugins]]
+repo = 'williamboman/mason.nvim'
+
+[[plugins]]
+repo = 'williamboman/mason-lspconfig.nvim'
+hook_source = '''
+  lua pcall(require, 'config.lspconfig')
+'''
+
+[[plugins]]
+repo = 'nvim-orgmode/orgmode'
+lua_source = '''
+  require('orgmode').setup({
+    org_agenda_files = '~/workspace/org/**/*.org',
+    org_default_notes_file = '~/workspace/org/inbox/capture.org',
+    org_capture_templates = {
+      m = {
+        description = 'メモ',
+        template = '* %?\n  %u',
+        headline = 'メモ',
+        properties = { empty_lines = 1 },
+      },
+      t = {
+        description = 'やること',
+        template = '* TODO %?\n  %u',
+        headline = 'やること',
+        properties = { empty_lines = 1 },
+      },
+    },
+    org_startup_folded = 'showeverything',
+  })
+
+  vim.cmd('filetype plugin on')
+  vim.api.nvim_create_autocmd('FileType', {
+    group = vim.api.nvim_create_augroup('config_orgmode', { clear = true }),
+    pattern = 'org',
+    callback = function()
+      if vim.bo.omnifunc == 'v:lua.orgmode.omnifunc' or vim.b.org_tmp_edit_window then
+        return
+      end
+      if vim.b.undo_ftplugin then
+        vim.cmd(vim.b.undo_ftplugin)
+      end
+      vim.b.did_ftplugin = nil
+      vim.b.undo_ftplugin = nil
+      vim.cmd('runtime! ftplugin/org.lua')
+    end,
+  })
+'''
 
 [[plugins]]
 repo = 'yorumicolors/yorumi.nvim'
@@ -165,242 +404,3 @@ repo = 'guns/xterm-color-table.vim'
 
 #   keycastr.enable()
 # '''
-
-[[plugins]]
-repo = 'nvim-treesitter/nvim-treesitter'
-
-[[plugins]]
-repo = 'Wansmer/treesj'
-depends = ['nvim-treesitter']
-lua_source = '''
-  local status, treesj = pcall(require, 'treesj')
-  if status then
-    treesj.setup({
-      use_default_keymaps = false,
-    })
-    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
-  end
-'''
-
-[[plugins]]
-repo = 'nvim-treesitter/nvim-treesitter-context'
-
-[[plugins]]
-repo = 'JoosepAlviste/nvim-ts-context-commentstring'
-
-[[plugins]]
-repo = 'numToStr/Comment.nvim'
-lua_source = '''
-  local status, comment = pcall(require, 'Comment')
-  if status then
-    comment.setup {
-      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
-    }
-  end
-'''
-
-[[plugins]]
-repo = 'windwp/nvim-ts-autotag'
-lua_source = '''
-  local status, autotag = pcall(require, 'nvim-ts-autotag')
-  if status then
-    autotag.setup()
-  end
-'''
-
-[[plugins]]
-repo = 'mattn/emmet-vim'
-hook_add = '''
-  let g:user_emmet_settings = {
-  \  'variables': {'lang': 'ja'},
-  \  'jsx': {'is_jsx': 1},
-  \  'tsx': {'is_tsx': 1},
-  \}
-'''
-
-[[plugins]]
-repo = 'tpope/vim-surround'
-
-[[plugins]]
-repo = 'tpope/vim-repeat'
-
-[[plugins]]
-repo = 'tpope/vim-speeddating'
-
-[[plugins]]
-repo = 'andymass/vim-matchup'
-
-[[plugins]]
-repo = 'simeji/winresizer'
-hook_add = '''
-  let g:winresizer_start_key = '<C-t>'
-  let g:winresizer_vert_resize = 3
-'''
-
-[[plugins]]
-repo = 'kana/vim-fakeclip'
-
-[[plugins]]
-repo = 'djoshea/vim-autoread'
-
-[[plugins]]
-repo =  'Shougo/ddu.vim'
-
-[[plugins]]
-repo = 'Shougo/ddu-ui-ff'
-
-[[plugins]]
-repo = 'Shougo/ddu-ui-filer'
-
-[[plugins]]
-repo = 'ryota2357/ddu-column-icon_filename'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-file_rec'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-file'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-buffer'
-
-[[plugins]]
-repo = 'Shougo/ddu-source-register'
-
-[[plugins]]
-repo = 'lambdalisue/mr.vim'
-
-[[plugins]]
-repo = 'kuuote/ddu-source-mr'
-
-[[plugins]]
-repo = 'Shougo/ddu-filter-matcher_substring'
-
-[[plugins]]
-repo = 'Shougo/ddu-filter-matcher_hidden'
-
-[[plugins]]
-repo = 'Shougo/ddu-filter-sorter_alpha'
-
-[[plugins]]
-repo = 'Shougo/ddu-kind-file'
-
-[[plugins]]
-repo = 'Shougo/ddu-kind-word'
-
-# [[plugins]]
-# repo = 'lambdalisue/ddu-source-gin'
-
-[[plugins]]
-repo = 'nanotee/sqls.nvim'
-
-[[plugins]]
-repo = 'Shougo/ddc-source-lsp'
-
-[[plugins]]
-repo = 'uga-rosa/ddc-source-lsp-setup'
-
-[[plugins]]
-repo = 'neovim/nvim-lspconfig'
-
-[[plugins]]
-repo = 'williamboman/mason.nvim'
-
-[[plugins]]
-repo = 'williamboman/mason-lspconfig.nvim'
-hook_source = '''
-  lua pcall(require, 'config.lspconfig')
-'''
-
-[[plugins]]
-repo = 'lambdalisue/gin.vim'
-depends = ['denops.vim']
-on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
-hook_source = 'call config#gin#init()'
-hook_add = '''
-  nnoremap <Leader>gs <Cmd>GinStatus<CR>
-  nnoremap <Leader>gc <Cmd>Gin commit<CR>
-  nnoremap <Leader>ga <Cmd>Gin add .<CR>
-  nnoremap <Leader>gp <Cmd>Gin push<CR>
-  nnoremap <Leader>gl <Cmd>GinLog<CR>
-  nnoremap <Leader>gd <Cmd>GinDiff<CR>
-  nnoremap <Leader>gb <Cmd>GinBranch<CR>
-'''
-
-[[plugins]]
-repo = 'lambdalisue/guise.vim'
-depends = ['denops.vim']
-
-[[plugins]]
-repo = 'lewis6991/gitsigns.nvim'
-on_event = 'BufRead'
-lua_source = '''
-  local status, gitsigns = pcall(require, 'gitsigns')
-  if status then
-    gitsigns.setup()
-  end
-'''
-
-[[plugins]]
-repo = 'nvim-orgmode/orgmode'
-lua_source = '''
-  require('orgmode').setup({
-    org_agenda_files = '~/workspace/org/**/*.org',
-    org_default_notes_file = '~/workspace/org/inbox/capture.org',
-    org_capture_templates = {
-      m = {
-        description = 'メモ',
-        template = '* %?\n  %u',
-        headline = 'メモ',
-        properties = { empty_lines = 1 },
-      },
-      t = {
-        description = 'やること',
-        template = '* TODO %?\n  %u',
-        headline = 'やること',
-        properties = { empty_lines = 1 },
-      },
-    },
-    org_startup_folded = 'showeverything',
-  })
-
-  vim.cmd('filetype plugin on')
-  vim.api.nvim_create_autocmd('FileType', {
-    group = vim.api.nvim_create_augroup('config_orgmode', { clear = true }),
-    pattern = 'org',
-    callback = function()
-      if vim.bo.omnifunc == 'v:lua.orgmode.omnifunc' or vim.b.org_tmp_edit_window then
-        return
-      end
-      if vim.b.undo_ftplugin then
-        vim.cmd(vim.b.undo_ftplugin)
-      end
-      vim.b.did_ftplugin = nil
-      vim.b.undo_ftplugin = nil
-      vim.cmd('runtime! ftplugin/org.lua')
-    end,
-  })
-'''
-
-[[plugins]]
-repo = 'lambdalisue/nvim-aibo'
-lua_source = '''
-  local status, aibo = pcall(require, 'aibo')
-  if status then
-    aibo.setup()
-  end
-'''
-
-[[plugins]]
-repo = 'joshuavial/aider.nvim'
-depends = ['denops.vim']
-on_cmd = 'AiderOpen'
-lua_source = '''
-  local status, aider = pcall(require, 'aider')
-  if status then
-    aider.setup({
-      auto_manage_context = true,
-      default_bindings = true,
-    })
-  end
-'''

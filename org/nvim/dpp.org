@@ -1,0 +1,233 @@
+#+title: Neovim のプラグイン管理（dpp）
+#+property: header-args :mkdirp yes
+
+* 起動時の処理
+
+dpp.vim 本体と、dpp が使う denops と拡張は、dpp でインストールする前から必要になる。
+=~/.cache/dpp/repos= になければ git clone し、 =runtimepath= に足す。
+
+#+begin_src vim :tangle ../../config/nvim/rc/dpp.vim
+let s:default_runtimepath = &runtimepath
+
+let s:dpp_dir = expand('~/.cache/dpp')
+if !isdirectory(s:dpp_dir)
+  call mkdir(s:dpp_dir, 'p')
+endif
+
+function! s:clone(repo)
+  let l:dir = s:dpp_dir . '/repos/github.com/' . a:repo
+  if !isdirectory(l:dir)
+    execute '!git clone https://github.com/' . a:repo l:dir
+  endif
+  execute 'set runtimepath^=' . l:dir
+endfunction
+
+call s:clone('vim-denops/denops.vim')
+call s:clone('Shougo/dpp.vim')
+call s:clone('Shougo/dpp-protocol-git')
+call s:clone('Shougo/dpp-ext-installer')
+call s:clone('Shougo/dpp-ext-toml')
+call s:clone('Shougo/dpp-ext-lazy')
+
+let s:dpp_config_path = expand('<sfile>:h:h') . '/dpp/config.ts'
+#+end_src
+
+プラグインがそろっているかを確かめる処理。
+まだ入っていないプラグインがあればインストールし、そろっていれば ddu を初期化する（[[file:ddu.org][ddu.org]]）。
+
+#+begin_src vim :tangle ../../config/nvim/rc/dpp.vim
+function! s:dpp_ready() abort
+  let l:not_installed = dpp#sync_ext_action('installer', 'getNotInstalled')
+  if !empty(l:not_installed)
+    echomsg 'dpp: installing missing plugins...'
+    call dpp#async_ext_action('installer', 'install')
+    return
+  endif
+
+  try
+    call config#ddu#init()
+    echomsg 'dpp: ddu initialized.'
+  catch /^Vim\%((\a\+)\)\=:E117: Unknown function: config#ddu#init$/
+    echomsg 'dpp: ddu is not ready yet (config#ddu#init not found).'
+  catch
+    echomsg 'dpp: error during ddu initialization: ' . v:exception
+  endtry
+endfunction
+#+end_src
+
+起動時に state（ =~/.cache/dpp/nvim/state.vim= ）を読む。
+state がなければ、denops が動き出してから作る。
+state があっても、 =dpp/config.ts= か toml が state より新しければ作り直す。 =just tangle= で toml を書き換えたときも、次の起動で作り直される。
+作り直した state は、その次の起動から使われる。
+
+#+begin_src vim :tangle ../../config/nvim/rc/dpp.vim
+if dpp#min#load_state(s:dpp_dir)
+  autocmd User DenopsReady
+  \ echomsg 'dpp: making state...' |
+  \ call dpp#make_state(s:dpp_dir, s:dpp_config_path)
+else
+  autocmd User DenopsReady call s:on_denops_ready()
+endif
+
+function! s:on_denops_ready() abort
+  if !empty(dpp#check_files(s:dpp_dir))
+    echomsg 'dpp: config changed, making state...'
+    call dpp#make_state(s:dpp_dir, s:dpp_config_path)
+    return
+  endif
+  call s:dpp_ready()
+endfunction
+#+end_src
+
+state には、作ったときの Neovim の =runtimepath= が入っている。
+Neovim を更新して state のパスが古くなっても、今の Neovim の runtime（標準の ftplugin やパーサーを含む）を =runtimepath= に残す。
+
+#+begin_src vim :tangle ../../config/nvim/rc/dpp.vim
+for s:path in split(s:default_runtimepath, ',')
+  if index(split(&runtimepath, ','), s:path) < 0
+    execute 'set runtimepath+=' . fnameescape(s:path)
+  endif
+endfor
+#+end_src
+
+state を作った後と、プラグインをインストールした後にも、プラグインがそろっているかを確かめる。
+手で使うコマンドは =:DppInstall= ・ =:DppUpdate= ・ =:DppCache= （ =config.ts= の依存を Deno に取得させる）・ =:DppMakeState= 。
+
+#+begin_src vim :tangle ../../config/nvim/rc/dpp.vim
+autocmd User Dpp:makeStatePost call s:dpp_ready()
+autocmd User Dpp:extActionPost:installer:install call s:dpp_ready()
+
+command! DppInstall call dpp#async_ext_action('installer', 'install')
+command! DppUpdate call dpp#async_ext_action('installer', 'update')
+command! DppCache call system('deno cache ' . s:dpp_config_path)
+execute 'command! DppMakeState call dpp#make_state("' . s:dpp_dir . '", "' . s:dpp_config_path . '")'
+#+end_src
+
+* state の作り方（config.ts）
+
+=toml/start.toml= は ~lazy = false~ 、 =toml/lazy.toml= は ~lazy = true~ を既定として読む。
+同じ名前のプラグインがあると、後に読んだ方が残る。
+2 つの toml を =checkFiles= として返すので、toml が変わると起動時に state が作り直される。
+
+#+begin_src typescript :tangle ../../config/nvim/dpp/config.ts
+import {
+  BaseConfig,
+  ConfigReturn,
+  ContextBuilder,
+  Dpp,
+  Plugin,
+} from "https://deno.land/x/dpp_vim@v0.2.0/types.ts";
+import { Denops } from "https://deno.land/x/dpp_vim@v0.2.0/deps.ts";
+
+export class Config extends BaseConfig {
+  override async config(args: {
+    denops: Denops;
+    contextBuilder: ContextBuilder;
+    basePath: string;
+    dpp: Dpp;
+  }): Promise<ConfigReturn> {
+    args.contextBuilder.setGlobal({
+      protocols: ["git"],
+    });
+
+    const [context, options] = await args.contextBuilder.get(args.denops);
+
+    const configDir = await args.denops.call("stdpath", "config") as string;
+    const tomls = [
+      { path: `${configDir}/toml/start.toml`, lazy: false },
+      { path: `${configDir}/toml/lazy.toml`, lazy: true },
+    ];
+
+    const recordPlugins: Record<string, Plugin> = {};
+    const ftplugins: Record<string, string> = {};
+    const hooksFiles: string[] = [];
+
+    for (const toml of tomls) {
+      const tomlRes = await args.dpp.extAction(
+        args.denops,
+        context,
+        options,
+        "toml",
+        "load",
+        {
+          path: toml.path,
+          options: {
+            lazy: toml.lazy,
+          },
+        },
+      ) as {
+        plugins?: Plugin[];
+        ftplugins: Record<string, string>;
+        hooks_file: string;
+      } | undefined;
+
+      if (!tomlRes || !Array.isArray(tomlRes.plugins)) {
+        throw new Error(
+          `Failed to load TOML plugins: ${toml.path}. Check the preceding dpp-ext-toml error.`,
+        );
+      }
+
+      for (const plugin of tomlRes.plugins) {
+        recordPlugins[plugin.name] = plugin;
+      }
+
+      if (tomlRes.ftplugins) {
+        for (const [ft, code] of Object.entries(tomlRes.ftplugins)) {
+          ftplugins[ft] = (ftplugins[ft] || "") + code;
+        }
+      }
+
+      if (tomlRes.hooks_file) {
+        hooksFiles.push(tomlRes.hooks_file);
+      }
+    }
+
+    const lazyRes = await args.dpp.extAction(
+      args.denops,
+      context,
+      options,
+      "lazy",
+      "makeState",
+      {
+        plugins: Object.values(recordPlugins),
+      },
+    ) as ConfigReturn;
+
+    return {
+      ...lazyRes,
+      checkFiles: tomls.map((toml) => toml.path),
+      ftplugins,
+      hooksFiles,
+    };
+  }
+}
+#+end_src
+
+* dpp と denops
+
+dpp 本体と拡張も dpp のプラグインとして登録し、 =:DppUpdate= で更新する。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Shougo/dpp.vim'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-installer'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-toml'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-lazy'
+
+[[plugins]]
+repo = 'Shougo/dpp-protocol-git'
+#+end_src
+
+denops は、denops を使うプラグインを読み込むときに読み込む。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'vim-denops/denops.vim'
+on_source = ['md-render.vim', 'gin.vim', 'mr.vim', 'ddu.vim', 'aider.nvim']
+#+end_src

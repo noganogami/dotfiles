@@ -13,7 +13,7 @@
 ** コマンドラインのツール
 
 ランタイムは proto、zsh のプラグインは sheldon、タスクは just で扱う。
-gitui と tig は [[file:git-tui.org][git-tui.org]] で設定している。
+gitui と tig は [[file:git/tui.org][git/tui.org]] で設定している。
 tmux は設定（ [[file:tmux.org][tmux.org]] ）だけ管理していて、今は入れていない。使うときはコメントを外す。
 
 #+begin_src ruby

@@ -1,0 +1,430 @@
+#+title: Neovim のファイルとバッファの検索（ddu）
+#+property: header-args :mkdirp yes
+
+* プラグイン
+
+[[https://github.com/Shougo/ddu.vim][ddu.vim]] で、ファイル・バッファ・レジスタ・最近使ったファイルを一覧から選ぶ。
+最近使ったファイルは mr.vim が記録する。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo =  'Shougo/ddu.vim'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-ff'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-filer'
+
+[[plugins]]
+repo = 'ryota2357/ddu-column-icon_filename'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file_rec'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-buffer'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-register'
+
+[[plugins]]
+repo = 'lambdalisue/mr.vim'
+
+[[plugins]]
+repo = 'kuuote/ddu-source-mr'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_substring'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_hidden'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-sorter_alpha'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-word'
+#+end_src
+
+ddu-source-gin は、gin.vim（[[file:git.org][git.org]]）の情報を ddu の一覧にする。使うときはコメントを外す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+# [[plugins]]
+# repo = 'lambdalisue/ddu-source-gin'
+#+end_src
+
+* 見た目と既定の動き
+
+一覧（ =ff= ）とファイラー（ =filer= ）は、画面の中央に浮かせたウィンドウに出し、右側にプレビューを出す。
+大きさは画面の高さの 7 割、幅は画面の半分の 7 割（ファイラーはその 2 倍）。
+一覧は開いたらすぐ、選んでいる項目をプレビューする。絞り込みの入力欄は最初は開かない。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! s:ddu_ui_default_settings() abort
+  let win_height = round(&lines * 0.7)
+  let win_width = round(&columns / 2 * 0.7)
+  let win_col = round(&columns / 2 * 0.3)
+  let win_row = round((&lines - win_height) / 4)
+
+  let ff_config = {
+      \     'startAutoAction': v:true,
+      \     'autoAction': {'name': 'preview'},
+      \     'previewFloating': v:true,
+      \     'startFilter': v:false,
+      \   }
+
+  let floating_config = {
+      \     'split': 'floating',
+      \     'floatingBorder': 'rounded',
+      \     'floatingTitlePos': 'center',
+      \     'filterSplitDirection': 'floating',
+      \     'filterFloatingPosition': 'bottom',
+      \     'filterFloatingTitle': 'Filter',
+      \     'filterFloatingTitlePos': 'center',
+      \     'prompt': '> ',
+      \     'previewSplit': 'vertical',
+      \     'previewFloatingTitle': 'Preview',
+      \     'previewFloatingTitlePos': 'center',
+      \     'previewFloatingBorder': 'rounded',
+      \     'winHeight': win_height,
+      \     'winWidth': win_width,
+      \     'winRow': win_row,
+      \     'winCol': win_col - 1,
+      \     'previewHeight': win_height,
+      \     'previewWidth': win_width,
+      \     'previewRow': win_row,
+      \     'previewCol': win_col + win_width + 1,
+      \     'highlights': {
+      \       'floating': 'Normal',
+      \       'floatingBorder': 'Statement',
+      \     },
+      \   }
+
+  let ff_params = extend(deepcopy(ff_config), floating_config)
+
+  let filer_params = {
+      \     'sort': 'filename',
+      \     'split': 'floating',
+      \     'floatingTitle': 'Filer',
+      \     'floatingTitlePos': 'center',
+      \     'floatingBorder': 'rounded',
+      \     'previewFloating': v:true,
+      \     'previewSplit': 'vertical',
+      \     'previewFloatingTitle': 'Preview',
+      \     'previewFloatingTitlePos': 'center',
+      \     'previewFloatingBorder': 'rounded',
+      \     'winHeight': win_height,
+      \     'winWidth': win_width * 2,
+      \     'winRow': win_row,
+      \     'winCol': win_col - 1,
+      \     'previewHeight': win_height,
+      \     'previewWidth': win_width,
+      \     'previewRow': win_row,
+      \     'previewCol': win_col + win_width + 1,
+      \     'highlights': {
+      \       'floating': 'Normal',
+      \       'floatingBorder': 'Statement',
+      \     },
+      \   }
+#+end_src
+
+絞り込みは部分一致で、大文字と小文字を区別しない。隠しファイルは出さない。
+ファイルを選ぶと開き、レジスタなどの語を選ぶとカーソルの後ろに貼り付ける。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+  call ddu#custom#patch_global({
+      \   'ui': 'ff',
+      \   'uiParams': {
+      \     'ff': ff_params,
+      \   },
+      \   'sourceOptions': {
+      \     '_': {
+      \       'matchers': ['matcher_substring', 'matcher_hidden'],
+      \       'ignoreCase': v:true,
+      \     },
+      \   },
+      \   'kindOptions': {
+      \     'file': {
+      \       'defaultAction': 'open',
+      \     },
+      \     'word': {
+      \       'defaultAction': 'append',
+      \     },
+      \   }
+      \ })
+#+end_src
+
+ファイラーは、ファイル名にアイコンを付けて名前の順に並べる。 =.git= などのディレクトリは出さない。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+  call ddu#custom#patch_local('filer', {
+      \   'ui': 'filer',
+      \   'uiParams': {
+      \     'filer': filer_params,
+      \   },
+      \   'sources': [
+      \     {
+      \       'name': 'file',
+      \       'params': {
+      \         'ignoredDirectories': ['.git', '.mypy_cache', '__pycache__', 'bin']
+      \       }
+      \     }
+      \   ],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'columns': ['icon_filename'],
+      \       'matchers': ['matcher_hidden'],
+      \       'sorters': ['sorter_alpha'],
+      \     },
+      \   },
+      \   'kindOptions': {
+      \     'file': {
+      \       'defaultAction': 'open',
+      \     },
+      \   }
+      \ })
+endfunction
+#+end_src
+
+* 一覧とファイラーのキー
+
+一覧のキー。
+
+| キー            | 動き                                          |
+|-----------------+-----------------------------------------------|
+| =Enter= ・ =o=  | 開く                                          |
+| =p=             | プレビューを出す・消す                        |
+| =Space=         | カーソルの位置に挿入する                      |
+| =t= ・ =s= ・ =v= | 新しいタブ・横に分割・縦に分割して開く      |
+| =i=             | 絞り込みの入力欄を開く                        |
+| =>=             | 隠しファイルを出す・隠す                      |
+| =q=             | 閉じる                                        |
+
+絞り込みの入力欄は、 =Enter= で閉じて一覧に戻る。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! s:ddu_ff_settings() abort
+  nnoremap <buffer><silent> <CR>
+        \ <Cmd>call ddu#ui#do_action('itemAction')<CR>
+  nnoremap <buffer><silent> o
+        \ <Cmd>call ddu#ui#do_action('itemAction')<CR>
+  nnoremap <buffer><silent> p
+        \ <Cmd>call ddu#ui#do_action('togglePreview')<CR>
+  nnoremap <buffer><silent> <Space>
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'insert'})<CR>
+  nnoremap <buffer><silent> t
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'tabe'}})<CR>
+  nnoremap <buffer><silent> s
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'split'}})<CR>
+  nnoremap <buffer><silent> v
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'vsplit'}})<CR>
+  nnoremap <buffer><silent> i
+        \ <Cmd>call ddu#ui#do_action('openFilterWindow')<CR>
+  nnoremap <buffer><silent> >
+        \ <Cmd>call config#ddu#updateOptions()<CR>
+  nnoremap <buffer><silent> q
+        \ <Cmd>call ddu#ui#do_action('quit')<CR>
+endfunction
+
+function! s:ddu_filter_settings() abort
+  inoremap <buffer><silent> <CR>
+        \ <Esc><Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+  nnoremap <buffer><silent> <CR>
+        \ <Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+  nnoremap <buffer><silent> q
+        \ <Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+endfunction
+#+end_src
+
+ファイラーのキー。 =Enter= ・ =o= ・ =p= ・ =t= ・ =s= ・ =v= ・ =>= ・ =q= は一覧と同じで、 =Enter= と =o= はディレクトリならその中に入る。
+
+| キー | 動き                         |
+|------+------------------------------|
+| =n=  | ファイルを作る               |
+| =m=  | ディレクトリを作る           |
+| =d=  | 消す                         |
+| =r=  | 名前を変える                 |
+| =..= | 親のディレクトリに移る       |
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! s:ddu_filer_settings() abort
+  nnoremap <buffer><silent><expr> <CR>
+        \ ddu#ui#get_item()->get('isTree', v:false) ?
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow'})<CR>" :
+        \ "<Cmd>call ddu#ui#do_action('itemAction')<CR>"
+  nnoremap <buffer><silent><expr> o
+        \ ddu#ui#get_item()->get('isTree', v:false) ?
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow'})<CR>" :
+        \ "<Cmd>call ddu#ui#do_action('itemAction')<CR>"
+  nnoremap <buffer><silent> p
+        \ <Cmd>call ddu#ui#do_action('togglePreview')<CR>
+  nnoremap <buffer><silent><expr> t
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'tabe'}})<CR>"
+  nnoremap <buffer><silent><expr> s
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'split'}})<CR>"
+  nnoremap <buffer><silent><expr> v
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'vsplit'}})<CR>"
+  nnoremap <buffer><silent> n
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'newFile'})<CR>
+  nnoremap <buffer><silent> m
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'newDirectory'})<CR>
+  nnoremap <buffer><silent> d
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'delete'})<CR>
+  nnoremap <buffer><silent> r
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'rename'})<CR>
+  nnoremap <buffer><silent> ..
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow', 'params': {'path': '..'}})<CR>
+  nnoremap <buffer><silent> >
+        \ <Cmd>call config#ddu#updateOptions()<CR>
+  nnoremap <buffer><silent> q
+        \  <Cmd>call ddu#ui#do_action('quit')<CR>
+endfunction
+#+end_src
+
+=>= で隠しファイルの表示を切り替える。 =matcher_hidden= を付け外しして、一覧を作り直す。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! config#ddu#updateOptions()
+  call ddu#ui#do_action('updateOptions', {
+  \  'sourceOptions': {
+  \     '_': {
+  \       'matchers': config#ddu#toggleHidden(),
+  \     },
+  \   },
+  \ })
+  call ddu#ui#do_action('redraw', { 'method': 'refreshItems' })
+endfunction
+
+function! config#ddu#toggleHidden()
+  let current = ddu#custom#get_current(b:ddu_ui_name)
+  let source_options = get(current, 'sourceOptions', {})
+  let source_options_all = get(source_options, '_', {})
+  let matchers = get(source_options_all, 'matchers', [])
+  let matcher_idx = index(matchers, 'matcher_hidden')
+
+  if matcher_idx >= 0
+    call remove(matchers, matcher_idx)
+  else
+    call add(matchers, 'matcher_hidden')
+  endif
+  return matchers
+endfunction
+#+end_src
+
+* 呼び出すキー
+
+| キー        | 一覧                                                          |
+|-------------+---------------------------------------------------------------|
+| =<Leader>f= | ファイル（ =.git= ・ =node_modules= などの下は除く）         |
+| =<Leader>b= | バッファ                                                      |
+| =<Leader>r= | レジスタ                                                      |
+| =<Leader>m= | 最近使ったファイル                                            |
+| =<Leader>t= | ファイラー                                                    |
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! s:key_mapping()
+  nnoremap <silent> <Leader>f
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Files',
+      \     }
+      \   },
+      \   'sources': [
+      \     {
+      \       'name': 'file_rec',
+      \       'params': {
+      \         'ignoredDirectories': ['.cache', '.git', '.mypy_cache', '__pycache__', 'bin', '.npm', 'node_modules', 'go', 'deno']
+      \       }
+      \     }
+      \   ],
+      \ })<CR>
+  nnoremap <silent> <Leader>b
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Buffer',
+      \     }
+      \   },
+      \   'sources': [{'name': 'buffer'}],
+      \ })<CR>
+  nnoremap <silent> <Leader>r
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Register',
+      \     }
+      \   },
+      \   'sources': [{'name': 'register'}],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'converters': ['filter_prefix'],
+      \     },
+      \   },
+      \ })<CR>
+  nnoremap <silent> <Leader>m
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Most Recently Used files',
+      \     }
+      \   },
+      \   'sources': [{'name': 'mr'}],
+      \ })<CR>
+  nnoremap <silent> <Leader>t
+      \ <Cmd>call ddu#start({'name': 'filer'})<CR>
+endfunction
+#+end_src
+
+レジスタの一覧には、名前が小文字・ =+= ・ =*= のレジスタだけを出す（数字のレジスタなどは出さない）。
+
+#+begin_src typescript :tangle ../../config/nvim/denops/@ddu-filters/filter_prefix.ts
+import {
+  BaseFilter,
+  DduItem,
+} from 'https://deno.land/x/ddu_vim@v3.5.0/types.ts';
+import { Denops } from 'https://deno.land/x/ddu_vim@v3.5.0/deps.ts';
+
+type Params = Record<string, never>;
+
+export class Filter extends BaseFilter<Params> {
+  override filter(args: {
+    denops: Denops;
+    items: DduItem[];
+  }): Promise<DduItem[]> {
+    return Promise.resolve(
+      args.items.filter((item) => {
+        const firstChar = item.word[0];
+        return firstChar == '+' || firstChar == '*' || firstChar >= 'a' && firstChar <= 'z';
+      }),
+    );
+  }
+
+  override params(): Params {
+    return {};
+  }
+}
+#+end_src
+
+* 初期化
+
+ここまでの設定とキーは、dpp がプラグインをそろえた後に =config#ddu#init()= でまとめて有効にする（[[file:dpp.org::*起動時の処理][dpp.org]]）。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddu.vim
+function! config#ddu#init()
+  call s:ddu_ui_default_settings()
+  call s:key_mapping()
+
+  autocmd FileType ddu-ff call s:ddu_ff_settings()
+  autocmd FileType ddu-ff-filter call s:ddu_filter_settings()
+
+  autocmd FileType ddu-filer call s:ddu_filer_settings()
+endfunction
+#+end_src

@@ -6,14 +6,14 @@
 
 * git-snapshot
 :PROPERTIES:
-:header-args: :tangle ../bin/git-snapshot
+:header-args: :tangle ../../bin/git-snapshot
 :END:
 
 スナップショットは、追跡していないファイルも含めた作業ツリーを =git commit-tree= で作ったコミット。
 =refs/snapshots/worktree= の reflog に積むので、ブランチ・インデックス・stash・作業ツリーには触らない。
 =git snapshot list= に出る ={n}= は reflog の番号。
 
-=git commit-tree= は設定の identity で作者を記録する。設定から読めないときは、 [[file:git.org][git.org]] の =user.useConfigOnly= によりエラーになる。
+=git commit-tree= は設定の identity で作者を記録する。設定から読めないときは、 [[file:config.org][config.org]] の =user.useConfigOnly= によりエラーになる。
 
 ** 冒頭と使い方
 
@@ -172,7 +172,7 @@ esac
 
 * gitui のラッパー
 :PROPERTIES:
-:header-args: :tangle ../bin/gitui
+:header-args: :tangle ../../bin/gitui
 :END:
 
 PATH の中から自分以外の =gitui= を探し、スナップショットを保存してから起動する。

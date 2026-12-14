@@ -1,0 +1,147 @@
+#+title: Neovim の補完と日本語入力
+#+property: header-args :mkdirp yes
+
+* 補完
+
+[[https://github.com/Shougo/ddc.vim][ddc.vim]] で補完し、候補は pum.vim のポップアップに出す。起動が終わったとき（ =VimEnter= ）に読み込む。
+
+候補が出ているときは、 =Tab= ・ =C-n= で次の候補、 =S-Tab= ・ =C-p= で前の候補を選び、 =Enter= で確定、 =C-e= で取り消す。
+候補が出ていないときは、どのキーも元の動きのまま。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'Shougo/pum.vim'
+on_source = 'ddc.vim'
+hook_post_source = '''
+  inoremap <expr> <Tab>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<Tab>"
+  inoremap <expr> <S-Tab> pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<S-Tab>"
+  inoremap <expr> <C-n>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<C-n>"
+  inoremap <expr> <C-p>   pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<C-p>"
+  inoremap <expr> <CR>    pum#visible() ? "<Cmd>call pum#map#confirm()<CR>" : "<CR>"
+  inoremap <expr> <C-e>   pum#visible() ? "<Cmd>call pum#map#cancel()<CR>" : "<C-e>"
+'''
+
+[[plugins]]
+repo = 'Shougo/ddc.vim'
+depends = ['denops.vim']
+on_event = 'VimEnter'
+hook_source = 'call config#ddc#init()'
+
+[[plugins]]
+repo = 'Shougo/ddc-ui-pum'
+depends = ['pum.vim']
+on_source = 'ddc.vim'
+#+end_src
+
+補完の候補は LSP（[[file:lsp.org][lsp.org]]）・カーソルの周り・開いているバッファから集める。
+ddc-fuzzy であいまいに絞り込んで並べ、カーソルの後ろの文字と重なる部分は候補から除く。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'Shougo/ddc-source-around'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'matsui54/ddc-buffer'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'tani/ddc-fuzzy'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'Shougo/ddc-filter-converter_remove_overlap'
+on_source = 'ddc.vim'
+#+end_src
+
+denops-popup-preview.vim は、選んでいる候補の説明をポップアップに出す。入れてあるが有効にはしていない（ =config#ddc#init()= の =popup_preview#enable()= のコメントを外すと有効になる）。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'matsui54/denops-popup-preview.vim'
+on_source = 'ddc.vim'
+#+end_src
+
+ddc の設定。大文字と小文字を区別しない。
+LSP の候補は =.= ・ =:= ・ =->= の直後なら、1 文字も打たなくても出す。
+skkeleton の候補の設定もあるが、 =sources= には入れていない。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/ddc.vim
+function! config#ddc#init()
+  " call popup_preview#enable()
+
+  call ddc#custom#patch_global({
+      \   'ui': 'pum',
+      \   'sources': ['lsp', 'around', 'buffer'],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'matchers': ['matcher_fuzzy'],
+      \       'sorters': ['sorter_fuzzy'],
+      \       'converters': ['converter_fuzzy', 'converter_remove_overlap'],
+      \       'ignoreCase': v:true,
+      \     },
+      \     'lsp': {
+      \       'mark': 'LSP',
+      \       'dup': 'keep',
+      \       'forceCompletionPattern': '\.\w*|:\w*|->\w*',
+      \       'keywordPattern': '\k+',
+      \     },
+      \     'skkeleton': {
+      \       'mark': 'Skkeleton',
+      \       'matchers': [],
+      \       'sorters': [],
+      \       'converters': [],
+      \       'isVolatile': v:true,
+      \       'minAutoCompleteLength': 1,
+      \     },
+      \     'around': {
+      \       'mark': 'Around',
+      \     },
+      \     'buffer': {
+      \       'mark': 'Buffer',
+      \     },
+      \   },
+      \   'sourceParams': {
+      \     'lsp': {
+      \       'enableResolveItem': v:true,
+      \       'enableAdditionalTextEdit': v:true,
+      \     },
+      \   },
+      \   'filterParams': {
+      \     'matcher_fuzzy': {
+      \       'splitMode': 'character',
+      \     },
+      \   },
+      \ })
+
+  call ddc#enable()
+endfunction
+#+end_src
+
+* 日本語入力
+
+[[https://github.com/vim-skk/skkeleton][skkeleton]] で SKK の日本語入力を使う。挿入モードとコマンドラインの =C-j= で始める。
+辞書は =~/.skk= に置く。個人の辞書は UTF-8、共有の辞書（ =SKK-JISYO.*= ）は EUC-JP。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'vim-skk/skkeleton'
+depends = ['denops.vim']
+on_map = {ic = '<Plug>(skkeleton-enable)'}
+hook_add = '''
+  inoremap <C-j> <Plug>(skkeleton-enable)
+  cnoremap <C-j> <Plug>(skkeleton-enable)
+'''
+hook_source = '''
+  call skkeleton#config({ 
+  \   'userDictionary': expand('~/.skk/skk-jisyo.utf8'),
+  \   'globalDictionaries': [
+  \     ['~/.skk/SKK-JISYO.L', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.geo', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.jinmei', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.propernoun', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.station', 'euc-jp'],
+  \   ] 
+  \ })
+'''
+#+end_src

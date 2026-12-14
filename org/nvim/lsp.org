@@ -1,0 +1,216 @@
+#+title: Neovim の LSP
+#+property: header-args :mkdirp yes
+
+* プラグイン
+
+LSP のサーバーは [[https://github.com/williamboman/mason.nvim][mason.nvim]] で入れ、Neovim 標準の LSP クライアント（ =vim.lsp= ）で使う。
+nvim-lspconfig は各サーバーの既定の設定を持つ。
+ddc-source-lsp で LSP の候補を補完に出す（[[file:completion.org::*補完][completion.org]]）。
+sqls.nvim は SQL のサーバー（sqls）のためのコマンドを足す。
+
+設定は mason-lspconfig.nvim を読み込むときに =lua/config/lspconfig.lua= から読む。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nanotee/sqls.nvim'
+
+[[plugins]]
+repo = 'Shougo/ddc-source-lsp'
+
+[[plugins]]
+repo = 'uga-rosa/ddc-source-lsp-setup'
+
+[[plugins]]
+repo = 'neovim/nvim-lspconfig'
+
+[[plugins]]
+repo = 'williamboman/mason.nvim'
+
+[[plugins]]
+repo = 'williamboman/mason-lspconfig.nvim'
+hook_source = '''
+  lua pcall(require, 'config.lspconfig')
+'''
+#+end_src
+
+* サーバーのインストール
+
+サーバーは自動では入れず、 =:MasonInstall= で使うものだけ入れる。
+=ensure_installed= のコメントアウトは、これまでに使ったサーバー。自動で入れるときはコメントを外す。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+require("ddc_source_lsp_setup").setup()
+
+require("mason").setup()
+require("mason-lspconfig").setup({
+    ensure_installed = {
+        -- "typos_lsp",
+        -- "harper_ls",
+        -- "ts_ls",
+        -- "gopls",
+        -- "lua_ls",
+        -- "fsautocomplete",
+        -- -- "clangd",
+        -- "pyright",
+        -- -- "sqls",
+    }
+})
+#+end_src
+
+* サーバーにつないだときの設定
+
+どのサーバーでも同じキーを使う。
+
+| キー           | 動き                         |
+|----------------+------------------------------|
+| =gh=           | ホバー                       |
+| =gd=           | 定義へ移る                   |
+| =gi=           | 実装へ移る                   |
+| =gr=           | 参照の一覧                   |
+| =gn=           | 名前を変える                 |
+| =ga=           | コードアクション             |
+| =g]= ・ =g[=   | 次・前の診断へ移る           |
+| =ge=           | 診断の内容を浮かせて出す     |
+
+=textDocument/format= に対応するサーバーなら、保存するときに整形する。
+=textDocument/documentHighlight= に対応するサーバーなら、カーソルを 1 秒止めたときに同じシンボルを強調する。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+local common_on_attach = function(client, bufnr)
+    local set_buf_keymap = function(mode, lhs, rhs)
+        local opts = {
+            noremap = true,
+            silent = true,
+        }
+        vim.api.nvim_buf_set_keymap(bufnr, mode, lhs, rhs, opts)
+    end
+
+    set_buf_keymap('n', 'gh', '<cmd>lua vim.lsp.buf.hover()<CR>')
+    set_buf_keymap('n', 'gd', '<cmd>lua vim.lsp.buf.definition()<CR>')
+    set_buf_keymap('n', 'gi', '<cmd>lua vim.lsp.buf.implementation()<CR>')
+    set_buf_keymap('n', 'gr', '<cmd>lua vim.lsp.buf.references()<CR>')
+    set_buf_keymap('n', 'gn', '<cmd>lua vim.lsp.buf.rename()<CR>')
+    set_buf_keymap('n', 'ga', '<cmd>lua vim.lsp.buf.code_action()<CR>')
+    set_buf_keymap('n', 'g]', '<cmd>lua vim.diagnostic.goto_next()<CR>')
+    set_buf_keymap('n', 'g[', '<cmd>lua vim.diagnostic.goto_prev()<CR>')
+    set_buf_keymap('n', 'ge', '<cmd>lua vim.diagnostic.open_float()<CR>')
+
+    if client:supports_method("textDocument/format") then
+        vim.cmd 'autocmd BufWritePre <buffer> lua vim.lsp.buf.format()'
+    end
+    if client:supports_method("textDocument/documentHighlight") then
+        vim.opt.updatetime = 1000
+        vim.api.nvim_set_hl(0, "LspReferenceText", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "LspReferenceRead", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "LspReferenceWrite", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignError", { ctermfg = 15, ctermbg = 9 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignWarn", { ctermfg = 0, ctermbg = 11 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignInfo", { ctermfg = 15, ctermbg = 0 })
+        vim.cmd 'autocmd CursorHold <buffer> lua vim.lsp.buf.document_highlight()'
+        vim.cmd 'autocmd CursorMoved <buffer> lua vim.lsp.buf.clear_references()'
+    end
+end
+
+local lspconfig = require('lspconfig')
+
+vim.lsp.config('*', {
+    on_attach = common_on_attach
+})
+#+end_src
+
+* サーバーごとの設定
+
+- pyright：プロジェクトの =.venv= の Python を使う。コメントアウトは、import の整理・整形・解析を止めるときの設定。
+- clangd：コンパイルの設定がないファイルは C++17 として扱う。
+- lua_ls：Neovim の設定を書くので、 =vim= をグローバル変数として扱う。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+vim.lsp.config('pyright', {
+    settings = {
+        -- pyright = {
+        -- disableOrganizeImports = true,
+        -- },
+        python = {
+            pythonPath = '.venv/bin/python',
+            -- formatting = {
+            --     provider = "none",
+            -- },
+            -- analysis = {
+            --     ignore = { '*' }
+            -- },
+        },
+    },
+})
+
+vim.lsp.config('clangd', {
+    init_options = {
+        fallbackFlags = { '-std=c++17' },
+    },
+})
+
+vim.lsp.config('lua_ls', {
+    settings = {
+        Lua = {
+            diagnostics = {
+                globals = { "vim" }
+            }
+        }
+    }
+})
+#+end_src
+
+fsautocomplete（F#）には、 =dotnet --list-runtimes= から求めた =DOTNET_ROOT= を渡す。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+local function find_dotnet_root()
+    for _, line in ipairs(vim.fn.systemlist({ "dotnet", "--list-runtimes" })) do
+        local runtime_dir = line:match("%[(.-)%]")
+        if runtime_dir then
+            return vim.fs.dirname(vim.fs.dirname(runtime_dir))
+        end
+    end
+end
+
+local dotnet_root = find_dotnet_root()
+vim.lsp.config('fsautocomplete', {
+    cmd_env = dotnet_root and {
+        DOTNET_ROOT = dotnet_root,
+    } or nil,
+})
+#+end_src
+
+sqls は手元の PostgreSQL（ =127.0.0.1:5432= ）につなぐ。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+vim.lsp.config('sqls', {
+    on_attach = function(client, bufnr)
+        require('sqls').on_attach(client, bufnr)
+        common_on_attach(client, bufnr)
+    end,
+    settings = {
+        sqls = {
+            connections = {
+                {
+                    driver = 'postgresql',
+                    dataSourceName =
+                    'host=127.0.0.1 port=5432 user=postgres password=secret dbname=postgres sslmode=disable',
+                },
+            },
+        },
+    },
+})
+#+end_src
+
+mason で入れたサーバーをすべて有効にする。
+診断は下線で示し、行末には出さない。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/lspconfig.lua
+vim.lsp.enable(require('mason-lspconfig').get_installed_servers())
+
+vim.lsp.handlers["textDocument/publishDiagnostics"] = vim.lsp.with(
+    vim.lsp.diagnostic.on_publish_diagnostics, {
+        underline = true,
+        virtual_text = false,
+    }
+)
+#+end_src

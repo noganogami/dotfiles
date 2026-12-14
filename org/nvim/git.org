@@ -1,0 +1,103 @@
+#+title: Neovim の git
+#+property: header-args :mkdirp yes
+
+* gin.vim
+
+[[https://github.com/lambdalisue/gin.vim][gin.vim]] で git を操作する。
+
+| キー         | 動き           |
+|--------------+----------------|
+| =<Leader>gs= | 状態           |
+| =<Leader>gc= | コミット       |
+| =<Leader>ga= | すべて add     |
+| =<Leader>gp= | push           |
+| =<Leader>gl= | ログ           |
+| =<Leader>gd= | 差分           |
+| =<Leader>gb= | ブランチ       |
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/gin.vim'
+depends = ['denops.vim']
+on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
+hook_source = 'call config#gin#init()'
+hook_add = '''
+  nnoremap <Leader>gs <Cmd>GinStatus<CR>
+  nnoremap <Leader>gc <Cmd>Gin commit<CR>
+  nnoremap <Leader>ga <Cmd>Gin add .<CR>
+  nnoremap <Leader>gp <Cmd>Gin push<CR>
+  nnoremap <Leader>gl <Cmd>GinLog<CR>
+  nnoremap <Leader>gd <Cmd>GinDiff<CR>
+  nnoremap <Leader>gb <Cmd>GinBranch<CR>
+'''
+#+end_src
+
+gin の差分・ログ・状態のバッファでは、1 文字のキーでほかの画面に移る。
+
+| キー | 動き                                         |
+|------+----------------------------------------------|
+| =c=  | コミット                                     |
+| =s=  | 状態                                         |
+| =L=  | ログ（グラフ付き、1 行ずつ）                 |
+| =d=  | ステージした差分                             |
+| =q=  | 閉じる                                       |
+| =p=  | push（始めたことを通知する）                 |
+| =P=  | pull（始めたことを通知する）                 |
+
+状態のバッファでは =h= でステージし、 =l= でステージから外す。ビジュアルモードで選んだ行にもまとめて使える。
+コミットメッセージのバッファでは、 =<Leader>a= で確定し、 =<Leader>c= でやめる。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/config/gin.vim
+function! config#gin#init() abort
+  augroup gin_settings
+    autocmd!
+    autocmd FileType gin-diff,gin-log,gin-status call s:gin_common_settings()
+    autocmd FileType gin-status call s:gin_status_settings()
+    autocmd FileType gitcommit call s:gin_commit_settings()
+  augroup END
+endfunction
+
+function! s:gin_common_settings() abort
+  nnoremap <buffer><silent> c <Cmd>Gin commit<CR>
+  nnoremap <buffer><silent> s <Cmd>GinStatus<CR>
+  nnoremap <buffer><silent> L <Cmd>GinLog --graph --oneline<CR>
+  nnoremap <buffer><silent> d <Cmd>GinDiff --cached<CR>
+  nnoremap <buffer><silent> q <Cmd>bdelete<CR>
+
+  nnoremap <buffer><silent> p <Cmd>lua vim.notify("Gin push")<CR><Cmd>Gin push<CR>
+  nnoremap <buffer><silent> P <Cmd>lua vim.notify("Gin pull")<CR><Cmd>Gin pull<CR>
+endfunction
+
+function! s:gin_status_settings() abort
+  nmap <buffer><silent> h <Plug>(gin-action-stage)
+  nmap <buffer><silent> l <Plug>(gin-action-unstage)
+  xmap <buffer><silent> h <Plug>(gin-action-stage)
+  xmap <buffer><silent> l <Plug>(gin-action-unstage)
+endfunction
+
+function! s:gin_commit_settings() abort
+  nnoremap <buffer><silent> <leader>a <Cmd>Apply<CR>
+  nnoremap <buffer><silent> <leader>c <Cmd>Cancel<CR>
+endfunction
+#+end_src
+
+* そのほか
+
+- guise.vim：Neovim の中の端末で git がエディタを開くとき（ =git commit= など）、新しい Neovim を起動せずに今の Neovim で開く。
+- gitsigns.nvim：行番号の左に、変更した行の印を出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/guise.vim'
+depends = ['denops.vim']
+
+[[plugins]]
+repo = 'lewis6991/gitsigns.nvim'
+on_event = 'BufRead'
+lua_source = '''
+  local status, gitsigns = pcall(require, 'gitsigns')
+  if status then
+    gitsigns.setup()
+  end
+'''
+#+end_src

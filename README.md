@@ -40,20 +40,20 @@ cd ~/dotfiles
 | `just link` | 設定ファイル（`config/*`, `tmux.conf` 等）を `~/.config` 等にリンクのみ行います。 |
 | `just update <name>` | 指定したツールを更新（またはインストール）します。 |
 | `just install-tools` | `Brewfile` と `proto` に記載されたツールをインストールします。 |
-| `just tangle` | `org/*.org` から設定ファイルを書き出します。設定ファイルが直接書き換えられていれば、差分を表示して止まります。 |
-| `just tangle-force` | 設定ファイルへの直接の書き換えを捨てて、`org/*.org` から書き出します。 |
-| `just check` | `org/*.org` から書き出す内容と現在の設定ファイルの差分を表示します（書き換えはしません）。 |
+| `just tangle` | `org/` の下の org ファイルから設定ファイルを書き出します。設定ファイルが直接書き換えられていれば、差分を表示して止まります。 |
+| `just tangle-force` | 設定ファイルへの直接の書き換えを捨てて、`org/` の下の org ファイルから書き出します。 |
+| `just check` | `org/` の下の org ファイルから書き出す内容と現在の設定ファイルの差分を表示します（書き換えはしません）。 |
 
 ## 📝 org から書き出す設定ファイル
 
-Neovim・git・ターミナル・シェル・パッケージなど、手で書く設定ファイルの多くは `org/*.org` のソースブロックが元です。
+Neovim・git・ターミナル・シェル・パッケージなど、手で書く設定ファイルの多くは `org/` の下の org ファイルのソースブロックが元です。
 これらのファイルは直接編集せず、org を編集して `just tangle` を実行します。どのファイルが対象かは [org/README.org](org/README.org) にあります。
 
 ## 📁 構成
 
 - **`config/`**: 各ツールの設定ディレクトリ。`~/.config/` 以下に動的にシンボリックリンクが張られます。
   - `nvim`, `wezterm`, `git`, `sheldon`, `alacritty`, `karabiner`
-- **`org/`**: 設定ファイルの元になる org ファイル。
+- **`org/`**: 設定ファイルの元になる org ファイル。git と Neovim はディレクトリ（`org/git/`, `org/nvim/`）に分けています。
 - **`bin/`**: 自作のコマンド。`~/.local/bin` にリンクされます。
 - **`scripts/`**: 管理用の補助スクリプト。
   - `link_configs.sh`: 設定ファイルのリンク処理。

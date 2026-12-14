@@ -2,11 +2,11 @@
 #+property: header-args :mkdirp yes
 
 gitui と tig のキー操作を、どちらも less と Vim に寄せてそろえる。
-gitui の起動前にスナップショットを取るラッパーは [[file:git-snapshot.org][git-snapshot.org]] にある。
+gitui の起動前にスナップショットを取るラッパーは [[file:snapshot.org][snapshot.org]] にある。
 
 * gitui のキー操作
 :PROPERTIES:
-:header-args: :tangle ../config/gitui/key_bindings.ron
+:header-args: :tangle ../../config/gitui/key_bindings.ron
 :END:
 
 gitui に同梱の =vim_style_key_config.ron= をもとにした Vim 風のキー操作。
@@ -70,7 +70,7 @@ gitui に同梱の =vim_style_key_config.ron= をもとにした Vim 風のキ�
 
 * gitui の配色
 :PROPERTIES:
-:header-args: :tangle ../config/gitui/theme.ron
+:header-args: :tangle ../../config/gitui/theme.ron
 :END:
 
 yorumi.nvim（yorumicolors/yorumi.nvim）の Yorumi Abyss の色に合わせる。
@@ -105,7 +105,7 @@ yorumi.nvim（yorumicolors/yorumi.nvim）の Yorumi Abyss の色に合わせる�
 
 * tig のキー操作
 :PROPERTIES:
-:header-args: :tangle ../config/tig/config
+:header-args: :tangle ../../config/tig/config
 :END:
 
 ** スクロール

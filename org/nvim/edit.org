@@ -1,0 +1,138 @@
+#+title: Neovim の編集
+#+property: header-args :mkdirp yes
+
+* Tree-sitter
+
+** パーサーとハイライト
+
+パーサーは =stdpath('data')/site= に入れる。
+ファイルタイプが決まったら、そのバッファで Tree-sitter のハイライトを始める。パーサーがない言語では何もしない。
+この設定は =rc/vimrc.vim= から読む（[[file:base.org::*プラグインとファイルタイプの読み込み][base.org]]）。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter'
+#+end_src
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/treesitter.lua
+local ok, treesitter = pcall(require, "nvim-treesitter")
+if not ok then
+  return
+end
+
+treesitter.setup({
+  install_dir = vim.fn.stdpath("data") .. "/site",
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("treesitter_start", { clear = true }),
+  callback = function()
+    pcall(vim.treesitter.start)
+  end,
+})
+#+end_src
+
+** Tree-sitter を使うプラグイン
+
+- nvim-treesitter-context：画面の上端に、カーソルのある関数などの先頭の行を出す。
+- treesj： =<Leader>o= で、引数やテーブルなどを 1 行と複数行で切り替える。
+- Comment.nvim： =gcc= などでコメントを付け外しする。Vue や TSX のように 1 つのファイルに複数の言語があるときは、nvim-ts-context-commentstring でカーソル位置の言語のコメント記号を使う。
+- nvim-ts-autotag：HTML などのタグを自動で閉じ、開始タグと終了タグの名前をそろえる。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Wansmer/treesj'
+depends = ['nvim-treesitter']
+lua_source = '''
+  local status, treesj = pcall(require, 'treesj')
+  if status then
+    treesj.setup({
+      use_default_keymaps = false,
+    })
+    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
+  end
+'''
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter-context'
+
+[[plugins]]
+repo = 'JoosepAlviste/nvim-ts-context-commentstring'
+
+[[plugins]]
+repo = 'numToStr/Comment.nvim'
+lua_source = '''
+  local status, comment = pcall(require, 'Comment')
+  if status then
+    comment.setup {
+      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
+    }
+  end
+'''
+
+[[plugins]]
+repo = 'windwp/nvim-ts-autotag'
+lua_source = '''
+  local status, autotag = pcall(require, 'nvim-ts-autotag')
+  if status then
+    autotag.setup()
+  end
+'''
+#+end_src
+
+* 編集の補助
+
+emmet-vim で HTML を省略記法から展開する。展開した HTML の =lang= は =ja= にし、JSX と TSX でも使う。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'mattn/emmet-vim'
+hook_add = '''
+  let g:user_emmet_settings = {
+  \  'variables': {'lang': 'ja'},
+  \  'jsx': {'is_jsx': 1},
+  \  'tsx': {'is_tsx': 1},
+  \}
+'''
+#+end_src
+
+- vim-surround：括弧や引用符を足す・変える・消す。
+- vim-repeat：vim-surround などの操作も =.= で繰り返す。
+- vim-speeddating： =C-a= と =C-x= で日付や時刻も増減する。
+- vim-matchup： =%= で =if= と =endif= のような対になる語の間も移る。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'tpope/vim-surround'
+
+[[plugins]]
+repo = 'tpope/vim-repeat'
+
+[[plugins]]
+repo = 'tpope/vim-speeddating'
+
+[[plugins]]
+repo = 'andymass/vim-matchup'
+#+end_src
+
+winresizer は =C-t= でウィンドウの大きさを変えるモードに入る。縦は 3 行ずつ変える。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'simeji/winresizer'
+hook_add = '''
+  let g:winresizer_start_key = '<C-t>'
+  let g:winresizer_vert_resize = 3
+'''
+#+end_src
+
+- vim-fakeclip：クリップボードのない端末でも、クリップボードのレジスタを使えるようにする。
+- vim-autoread：ほかで書き換えられたファイルを読み直す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'kana/vim-fakeclip'
+
+[[plugins]]
+repo = 'djoshea/vim-autoread'
+#+end_src

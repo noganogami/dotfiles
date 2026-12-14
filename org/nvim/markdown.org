@@ -1,0 +1,88 @@
+#+title: Neovim の Markdown と org
+#+property: header-args :mkdirp yes
+
+* Markdown のプレビュー
+
+bufpreview.vim は =:PreviewMarkdown= でブラウザにプレビューを出す。
+
+md-render.nvim は =<Leader>p= で、整形した Markdown を新しいタブに出す。
+日本語の折り返しの位置は budoux.lua で決め、アイコンは nvim-web-devicons で出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'kat0h/bufpreview.vim'
+on_ft = ['markdown']
+build = 'deno task prepare'
+
+[[plugins]]
+repo ='nvim-tree/nvim-web-devicons'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo ='delphinus/budoux.lua'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo = 'delphinus/md-render.nvim'
+depends = ['denops.vim', 'nvim-web-devicons', 'budoux.lua']
+on_ft = ['markdown']
+lua_source = 'vim.keymap.set("n", "<leader>p", "<Plug>(md-render-preview-tab)")'
+#+end_src
+
+* orgmode
+
+[[https://github.com/nvim-orgmode/orgmode][nvim-orgmode]] で =~/workspace/org= の下の org ファイルを扱う。
+
+- アジェンダは =~/workspace/org= の下のすべての org ファイルから作る。
+- キャプチャは =~/workspace/org/inbox/capture.org= に入れる。 =m= で「メモ」の見出しに、 =t= で「やること」の見出しに TODO として足す。
+- org ファイルは折りたたまずに開く。
+
+dpp は orgmode の =ftplugin/org.vim= を先に読むので、そこで =b:did_ftplugin= が立ち、 =ftplugin/org.lua= が何もしないまま終わる。
+そこで org のバッファでは、 =org.vim= の設定を取り消してから =org.lua= を読み直す。
+この autocmd を ftplugin の読み込みより後に動かすため、先に =filetype plugin on= を実行してから登録する。
+orgmode の設定がもう効いているバッファ（ =omnifunc= が orgmode のもの）と、ソースブロックを編集する一時ウィンドウでは何もしない。
+
+この dotfiles の org の書き出し（ =just tangle= ）は、この設定を読まずに orgmode を使う（[[file:../README.org][README.org]]）。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-orgmode/orgmode'
+lua_source = '''
+  require('orgmode').setup({
+    org_agenda_files = '~/workspace/org/**/*.org',
+    org_default_notes_file = '~/workspace/org/inbox/capture.org',
+    org_capture_templates = {
+      m = {
+        description = 'メモ',
+        template = '* %?\n  %u',
+        headline = 'メモ',
+        properties = { empty_lines = 1 },
+      },
+      t = {
+        description = 'やること',
+        template = '* TODO %?\n  %u',
+        headline = 'やること',
+        properties = { empty_lines = 1 },
+      },
+    },
+    org_startup_folded = 'showeverything',
+  })
+
+  vim.cmd('filetype plugin on')
+  vim.api.nvim_create_autocmd('FileType', {
+    group = vim.api.nvim_create_augroup('config_orgmode', { clear = true }),
+    pattern = 'org',
+    callback = function()
+      if vim.bo.omnifunc == 'v:lua.orgmode.omnifunc' or vim.b.org_tmp_edit_window then
+        return
+      end
+      if vim.b.undo_ftplugin then
+        vim.cmd(vim.b.undo_ftplugin)
+      end
+      vim.b.did_ftplugin = nil
+      vim.b.undo_ftplugin = nil
+      vim.cmd('runtime! ftplugin/org.lua')
+    end,
+  })
+'''
+#+end_src

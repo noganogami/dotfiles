@@ -1,0 +1,195 @@
+#+title: Neovim の見た目
+#+property: header-args :mkdirp yes
+
+* 配色
+
+[[https://github.com/yorumicolors/yorumi.nvim][yorumi.nvim]] を使う。gitui も同じ配色にしている（[[file:../git/tui.org][../git/tui.org]]）。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'yorumicolors/yorumi.nvim'
+hook_add = '''
+  if has('termguicolors')
+    set termguicolors
+  endif
+'''
+hook_source = '''
+  colorscheme yorumi
+'''
+#+end_src
+
+* メッセージと通知
+
+[[https://github.com/folke/noice.nvim][noice.nvim]] でメッセージ・コマンドライン・通知の出し方を変える。
+
+- LSP の進捗は、画面の隅に小さく（ =mini= ）出す。
+- LSP のホバーなどの Markdown を noice で表示する。
+- 5 行以上のメッセージと、とても長い 1 行のメッセージは分割ウィンドウ（ =split= ）に出す。分割ウィンドウは =q= で閉じる。
+- 保存したときの「written」のメッセージは =mini= に出す。
+- 「-- INSERT --」などのモードの表示は出さない。
+- ポップアップと分割ウィンドウでは長い行を折り返す。
+- 検索のコマンドラインは画面の下に出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'MunifTanjim/nui.nvim'
+
+[[plugins]]
+repo = 'rcarriga/nvim-notify'
+
+[[plugins]]
+repo = 'folke/noice.nvim'
+depends = ['nui.nvim', 'nvim-notify']
+on_event = 'VimEnter'
+lua_source = '''
+  local status, noice = pcall(require, 'noice')
+  if status then
+    noice.setup({
+      lsp = {
+        progress = { enabled = true, view = "mini" },
+        override = {
+          ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
+          ["vim.lsp.util.stylize_markdown"] = true,
+          ["cmp.entry.get_documentation"] = true,
+        },
+      },
+      views = {
+        popup = {
+          win_options = {
+            wrap = true,
+            linebreak = true,
+          },
+        },
+        split = {
+          enter = true,
+          win_options = {
+            wrap = true,
+            linebreak = true,
+          },
+        },
+      },
+      routes = {
+        {
+          filter = {
+            event = "msg_show",
+            any = {
+              { min_height = 5 },
+              { find = string.rep(".", 100) },
+            },
+          },
+          view = "split",
+        },
+        {
+          filter = { event = "msg_show", kind = "", find = "written" },
+          view = "mini",
+        },
+        {
+          filter = { event = "msg_showmode" },
+          skip = true,
+        },
+      },
+      presets = {
+        bottom_search = true,
+        command_palette = false,
+        long_message_to_split = true,
+        inc_rename = false,
+        lsp_doc_border = false,
+      },
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = "noice",
+      callback = function()
+        vim.keymap.set("n", "q", function()
+          vim.api.nvim_win_close(0, true)
+        end, { buffer = true, silent = true })
+      end,
+    })
+  end
+'''
+#+end_src
+
+* ステータスライン
+
+[[https://github.com/nvim-lualine/lualine.nvim][lualine.nvim]] を使う。右側に、noice が受け取ったメッセージと、入力中のコマンドを出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-lualine/lualine.nvim'
+on_event = 'VimEnter'
+lua_source = '''
+  local status, lualine = pcall(require, 'lualine')
+  if status then
+    lualine.setup({
+      sections = {
+        lualine_a = {'mode'},
+        lualine_b = {'branch', 'diff', 'diagnostics'},
+        lualine_c = {'filename'},
+        lualine_x = {
+          'encoding',
+          'fileformat',
+          'filetype',
+          {
+            function() return require("noice").api.status.message.get_hl() end,
+            cond = function() return require("noice").api.status.message.has() end,
+          },
+          {
+            function() return require("noice").api.status.command.get() end,
+            cond = function() return require("noice").api.status.command.has() end,
+            color = { fg = "#ff9e64" },
+          },
+        },
+        lualine_y = {'progress'},
+        lualine_z = {'location'}
+      },
+    })
+  end
+'''
+#+end_src
+
+vim-airline と tmuxline.vim も入れている。tmuxline は =:Tmuxline= で airline の見た目に合わせた tmux のステータスラインを作る。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'vim-airline/vim-airline'
+
+[[plugins]]
+repo = 'edkolev/tmuxline.vim'
+hook_add = '''
+  let g:tmuxline_theme = 'lucius'
+  let g:airline#extensions#tmuxline#enabled = 1
+'''
+depends = ['vim-airline']
+#+end_src
+
+* その他の表示
+
+indentLine はインデントを縦線で表示する。xterm-color-table は =:XtermColorTable= で 256 色の一覧を出す。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Yggdroot/indentLine'
+
+[[plugins]]
+repo = 'guns/xterm-color-table.vim'
+#+end_src
+
+押したキーを画面の右下に出す nvim-keycastr。画面を見せながら操作するときにコメントを外して使う。
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+# [[plugins]]
+# repo = '4513ECHO/nvim-keycastr'
+# lua_add = '''
+#   local keycastr = require("keycastr")
+
+#   keycastr.config.set {
+#       ignore_mouse = true,
+#       position = "SE",
+#       win_config = {
+#           border = "rounded",
+#       },
+#   }
+
+#   keycastr.enable()
+# '''
+#+end_src

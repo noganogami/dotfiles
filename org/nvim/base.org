@@ -1,0 +1,197 @@
+#+title: Neovim
+#+property: header-args :mkdirp yes
+
+Neovim の設定。プラグインは [[https://github.com/Shougo/dpp.vim][dpp.vim]] で管理する。
+話題ごとに org ファイルを分けている。
+
+| org                          | 話題                                                     |
+|------------------------------+----------------------------------------------------------|
+| [[file:base.org]]            | オプション・キー操作・起動の流れ                         |
+| [[file:dpp.org]]        | プラグイン管理（dpp）                                    |
+| [[file:ui.org]]         | 配色・メッセージ・ステータスライン                       |
+| [[file:edit.org]]       | Tree-sitter と編集の補助                                 |
+| [[file:completion.org]] | 補完と日本語入力                                         |
+| [[file:ddu.org]]        | ファイルとバッファの検索（ddu）                          |
+| [[file:lsp.org]]        | LSP                                                      |
+| [[file:git.org]]        | git                                                      |
+| [[file:markdown.org]]   | Markdown と org                                          |
+| [[file:ai.org]]         | AI                                                       |
+
+書き出し先はブロックごとに =:tangle= で指定する。
+プラグインの定義のように、いくつもの org から同じファイルへ書き出すため。
+同じファイルへのブロックは、 =org/nvim/= の中のファイル名の順に並び、同じ org の中では書いた順に並ぶ。
+
+プラグインの定義は、読み込み方で 2 つの toml に分ける。
+
+- =toml/start.toml= ： 起動時に読み込む。 =on_event= などを書いても起動時に読み込まれる。
+- =toml/lazy.toml= ： =on_event= ・ =on_cmd= ・ =on_ft= ・ =on_source= などのきっかけで読み込む。
+
+プラグインの設定は toml の =hook_add= ・ =lua_source= などに直接書く。
+長い設定だけを =autoload/config/= と =lua/config/= に分けて、toml からは呼び出すだけにする。
+
+* 起動
+
+=init.vim= は =rc/vimrc.vim= を読むだけ。
+
+#+begin_src vim :tangle ../../config/nvim/init.vim
+execute 'source' $"{'<sfile>'->expand()->fnamemodify(':h')}/rc/vimrc.vim"
+#+end_src
+
+* 表示と編集
+
+行番号を出し、カーソルのある行を強調する。保存せずに閉じるときは確認する。
+ヤンクとペーストは OS のクリップボードと共有する。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+set autoindent
+set number
+set confirm
+set clipboard=unnamed
+set cursorline
+#+end_src
+
+インデントはスペース 4 つ。Vim script・TypeScript・JavaScript・Vue のファイルだけはスペース 2 つ。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+set tabstop=4
+set shiftwidth=4
+set softtabstop=4
+set expandtab
+autocmd! BufNewFile,BufRead *.vim,*.ts,*.tsx,*.js,*.vue setlocal tabstop=2 shiftwidth=2 softtabstop=2
+#+end_src
+
+コマンドラインの補完は一覧で出し、履歴は 5000 件残す。
+タブ文字は =>-= で見えるようにする。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+set wildmenu
+set history=5000
+
+set list
+set listchars=tab:>-
+#+end_src
+
+検索した語を強調する。検索語に大文字が入っているときだけ、大文字と小文字を区別する。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+set hlsearch
+set ignorecase
+set smartcase
+#+end_src
+
+* キー操作
+
+=[b= と =]b= でバッファを、 =C-h= と =C-l= でタブを移る。タブのキーは gitui と同じ（[[file:../git/tui.org][../git/tui.org]]）。
+=j= と =k= は、折り返した行の中でも見た目の 1 行ずつ動く。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+nnoremap [b <Cmd>bprev<CR>
+nnoremap ]b <Cmd>bnext<CR>
+
+nnoremap <C-l> gt
+nnoremap <C-h> gT
+
+nnoremap j gj
+nnoremap k gk
+vnoremap j gj
+vnoremap k gk
+#+end_src
+
+挿入モードとコマンドラインでは、 =C-a= ・ =C-e= ・ =C-f= ・ =C-b= で Emacs と同じようにカーソルを動かす。
+コマンドラインの =C-u= は、カーソルの位置によらず行全体を消す。
+コマンドラインの =C-b= と =C-f= は、補完の一覧が出ていればそれを閉じてから動く（ =<Space><BS>= で一覧を閉じる）。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+inoremap <C-a> <Home>
+inoremap <C-e> <End>
+inoremap <C-f> <Right>
+inoremap <C-b> <Left>
+
+cnoremap <C-a> <Home>
+cnoremap <C-u> <C-e><C-u>
+cnoremap <C-b> <Space><BS><Left>
+cnoremap <C-f> <Space><BS><Right>
+#+end_src
+
+リーダーキーはスペース。プラグインの設定でリーダーキーを使うので、プラグインを読み込む前に決める。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+let mapleader = "\<Space>"
+#+end_src
+
+* ヤンクの履歴
+
+ヤンクするたびに、レジスタ =a= 〜 =o= の中身を 1 つずつ後ろ（ =b= 〜 =p= ）へずらし、ヤンクした内容を =a= に入れる。
+直近 16 回のヤンクが =a= 〜 =p= に残る。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+autocmd! TextYankPost * :call yankukku#Yank()
+#+end_src
+
+#+begin_src vim :tangle ../../config/nvim/autoload/yankukku.vim
+function! s:named_register()
+  let min=char2nr('a')
+  let max=char2nr('p')
+  let props= {'cur': min}
+
+  function! props.shift_register_contents() closure
+    for i in range(max - min)
+      let src_reg = getreginfo(nr2char(max - i - 1))
+      let dst_name = nr2char(max - i)
+      call setreg(dst_name, src_reg)
+    endfor
+  endfunction
+
+  return props
+endfunction
+
+let s:reg = s:named_register()
+
+function! yankukku#Yank()
+  call s:reg.shift_register_contents()
+  call setreg('a', @")
+endfunction
+#+end_src
+
+* 位置を保ったままコマンドを実行する
+
+=preserve#Preserve(command)= は、最後の検索パターンとカーソルの位置を保ったまま =command= を実行する。今はどこからも呼んでいない。
+
+#+begin_src vim :tangle ../../config/nvim/autoload/preserve.vim
+function! preserve#Preserve(command)
+    let l:search = getreg('/')
+    let l:view = winsaveview()
+    execute 'keepjumps ' a:command
+    call winrestview(l:view)
+    call setreg('/', l:search)
+endfunction
+#+end_src
+
+* プラグインとファイルタイプの読み込み
+
+denops の待ち時間を長めにし、Deno の型検査を省いて起動を速くする。
+denops をデバッグするときは =g:denops#debug= を 1 にする。
+そのあと dpp でプラグインを読み込み（[[file:dpp.org][dpp.org]]）、Tree-sitter の設定を読む（[[file:edit.org::*Tree-sitter][edit.org]]）。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+let g:denops#plugin#wait_timeout = 60000
+let g:denops#server#wait_timeout = 60000
+let g:denops#debug = 0
+let g:denops_server_deno_args = ['--no-check']
+execute 'source' $"{'<sfile>'->expand()->fnamemodify(':h')}/dpp.vim"
+
+lua require('config.treesitter')
+
+filetype plugin indent on
+syntax enable
+#+end_src
+
+=/dev/null= はほかのプロセスが書き込むたびに更新時刻が変わるので、開いていると「ファイルが変更された」（W11）の確認が出る。
+=/dev/null= だけはこの確認をしない。
+
+#+begin_src vim :tangle ../../config/nvim/rc/vimrc.vim
+augroup ignore_devnull_change
+  autocmd!
+  autocmd FileChangedShell /dev/null let v:fcs_choice = ''
+augroup END
+#+end_src

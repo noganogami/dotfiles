@@ -6,17 +6,20 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 
 * org ファイルと書き出し先
 
-| org                       | 書き出し先                                                           |
-|---------------------------+----------------------------------------------------------------------|
-| [[file:git.org]]          | =config/git/{config,private,ignore,template}=                       |
-| [[file:git-tui.org]]      | =config/gitui/{key_bindings,theme}.ron= 、 =config/tig/config=      |
-| [[file:git-snapshot.org]] | =bin/git-snapshot= 、 =bin/gitui=                                   |
-| [[file:wezterm.org]]      | =config/wezterm/wezterm.lua=                                        |
-| [[file:tmux.org]]         | =tmux.conf=                                                         |
-| [[file:alacritty.org]]    | =config/alacritty/alacritty.toml=                                   |
-| [[file:shell.org]]        | =config/sheldon/plugins.toml=                                       |
-| [[file:packages.org]]     | =Brewfile= 、 =prototools=                                          |
-| [[file:nvim.org]]         | =config/nvim/= の下のすべてのファイル                               |
+| org                     | 書き出し先                                                      |
+|-------------------------+-----------------------------------------------------------------|
+| [[file:git/config.org]]   | =config/git/{config,private,ignore,template}=                   |
+| [[file:git/tui.org]]      | =config/gitui/{key_bindings,theme}.ron= 、 =config/tig/config=  |
+| [[file:git/snapshot.org]] | =bin/git-snapshot= 、 =bin/gitui=                               |
+| [[file:nvim/]]            | =config/nvim/= の下のすべてのファイル（話題ごとに分ける）        |
+| [[file:wezterm.org]]      | =config/wezterm/wezterm.lua=                                    |
+| [[file:tmux.org]]         | =tmux.conf=                                                     |
+| [[file:alacritty.org]]    | =config/alacritty/alacritty.toml=                               |
+| [[file:shell.org]]        | =config/sheldon/plugins.toml=                                   |
+| [[file:packages.org]]     | =Brewfile= 、 =prototools=                                      |
+
+org ファイルが複数になる話題は、ディレクトリ（ =git/= 、 =nvim/= ）にまとめる。
+=nvim/= の org の一覧は [[file:nvim/base.org][nvim/base.org]] にある。
 
 ここにない設定ファイルは、ファイルを直接編集する。org にしないのは次のもの。
 
@@ -37,16 +40,16 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 - 小見出しには =header-args= を書かない。
   nvim-orgmode は一番近い見出しの =header-args= だけを使い、親の見出しの指定とは組み合わせない。
   小見出しに書くと、親の書き出し先が消える。
-- 書き出し先は org ファイルからの相対パス（ =../= から始める）で書く。
+- 書き出し先は org ファイルからの相対パスで書く。 =org/= の直下なら =../= 、 =org/git/= などの下なら =../../= から始める。
 - 同じファイルへ書き出すブロックの間には空行が 1 行入る。
 - 設定の説明は org の本文に書き、コードブロックにはコメントを書かない。
   ツールが自動で書いたコメントも持ち込まない。
   コミットメッセージのテンプレートのように、コメントそのものが設定の中身であるものは例外。
 - 今は使わないが、コメントを外せば使える設定はコメントアウトのまま残してよい。何のための設定かは本文に書く。
 - =#!= で始まるファイルには実行権限が付く。
-- [[file:nvim.org][nvim.org]] だけは、見出しを話題で分け、書き出し先をブロックごとに =:tangle= で指定する。
-  プラグインの定義のように、1 つのファイルへいくつもの話題から書き出すため。
-  同じファイルへのブロックは、org に書いた順に並ぶ。
+- =nvim/= の org だけは、書き出し先をブロックごとに =:tangle= で指定する。
+  プラグインの定義のように、いくつもの org から 1 つのファイルへ書き出すため。
+- いくつもの org から同じファイルへ書き出すと、org ファイルのパスの順につながり、間に空行が 1 行入る。
 
 * 使い方
 
