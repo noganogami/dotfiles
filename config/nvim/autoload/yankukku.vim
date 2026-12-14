@@ -14,7 +14,6 @@ function! s:named_register()
   return props
 endfunction
 
-
 let s:reg = s:named_register()
 
 function! yankukku#Yank()

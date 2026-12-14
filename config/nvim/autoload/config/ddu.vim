@@ -65,7 +65,6 @@ function! s:ddu_ui_default_settings() abort
       \     },
       \   }
 
-
   call ddu#custom#patch_global({
       \   'ui': 'ff',
       \   'uiParams': {

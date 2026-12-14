@@ -56,7 +56,6 @@ vim.lsp.config('*', {
     on_attach = common_on_attach
 })
 
-
 vim.lsp.config('pyright', {
     settings = {
         -- pyright = {
@@ -73,11 +72,13 @@ vim.lsp.config('pyright', {
         },
     },
 })
+
 vim.lsp.config('clangd', {
     init_options = {
         fallbackFlags = { '-std=c++17' },
     },
 })
+
 vim.lsp.config('lua_ls', {
     settings = {
         Lua = {
@@ -87,6 +88,7 @@ vim.lsp.config('lua_ls', {
         }
     }
 })
+
 local function find_dotnet_root()
     for _, line in ipairs(vim.fn.systemlist({ "dotnet", "--list-runtimes" })) do
         local runtime_dir = line:match("%[(.-)%]")
@@ -102,6 +104,7 @@ vim.lsp.config('fsautocomplete', {
         DOTNET_ROOT = dotnet_root,
     } or nil,
 })
+
 vim.lsp.config('sqls', {
     on_attach = function(client, bufnr)
         require('sqls').on_attach(client, bufnr)
@@ -121,71 +124,6 @@ vim.lsp.config('sqls', {
 })
 
 vim.lsp.enable(require('mason-lspconfig').get_installed_servers())
-
--- local handlers = {
---     -- default handler
---     function(server_name)
---         lspconfig[server_name].setup {
---             on_attach = common_on_attach
---         }
---     end,
---     -- override for specifics
---     ["pyright"] = function()
---         lspconfig.pyright.setup {
---             settings = {
---                 -- pyright = {
---                 -- disableOrganizeImports = true,
---                 -- },
---                 python = {
---                     pythonPath = '.venv/bin/python',
---                     -- formatting = {
---                     --     provider = "none",
---                     -- },
---                     -- analysis = {
---                     --     ignore = { '*' }
---                     -- },
---                 },
---             },
---         }
---     end,
---     ["clangd"] = function()
---         lspconfig.clangd.setup {
---             init_options = {
---                 fallbackFlags = { '-std=c++17' },
---             },
---         }
---     end,
---     ["lua_ls"] = function()
---         lspconfig.lua_ls.setup {
---             settings = {
---                 Lua = {
---                     diagnostics = {
---                         globals = { "vim" }
---                     }
---                 }
---             }
---         }
---     end,
---     ["sqls"] = function()
---         lspconfig.sqls.setup {
---             on_attach = function(client, bufnr)
---                 require('sqls').on_attach(client, bufnr)
---                 common_on_attach(client, bufnr)
---             end,
---             settings = {
---                 sqls = {
---                     connections = {
---                         {
---                             driver = 'postgresql',
---                             dataSourceName = 'host=127.0.0.1 port=5432 user=postgres password=secret dbname=postgres sslmode=disable',
---                         },
---                     },
---                 },
---             },
---         }
---     end,
--- }
--- require("mason-lspconfig").setup_handlers(handlers)
 
 vim.lsp.handlers["textDocument/publishDiagnostics"] = vim.lsp.with(
     vim.lsp.diagnostic.on_publish_diagnostics, {

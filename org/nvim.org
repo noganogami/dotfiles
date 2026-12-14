@@ -1,0 +1,1770 @@
+#+title: Neovim
+#+property: header-args :mkdirp yes
+
+Neovim の設定。プラグインは [[https://github.com/Shougo/dpp.vim][dpp.vim]] で管理する。
+
+見出しは話題で分け、書き出し先はブロックごとに =:tangle= で指定する。
+1 つの書き出し先に、いくつもの話題から書き出すため。
+同じファイルへのブロックは、この org に書いた順に並ぶ。
+
+プラグインの定義は、読み込み方で 2 つの toml に分ける。
+
+- =toml/start.toml= ： 起動時に読み込む。 =on_event= などを書いても起動時に読み込まれる。
+- =toml/lazy.toml= ： =on_event= ・ =on_cmd= ・ =on_ft= ・ =on_source= などのきっかけで読み込む。
+
+プラグインの設定は toml の =hook_add= ・ =lua_source= などに直接書く。
+長い設定だけを =autoload/config/= と =lua/config/= に分けて、toml からは呼び出すだけにする。
+
+* 基本の設定
+
+** 起動
+
+=init.vim= は =rc/vimrc.vim= を読むだけ。
+
+#+begin_src vim :tangle ../config/nvim/init.vim
+execute 'source' $"{'<sfile>'->expand()->fnamemodify(':h')}/rc/vimrc.vim"
+#+end_src
+
+** 表示と編集
+
+行番号を出し、カーソルのある行を強調する。保存せずに閉じるときは確認する。
+ヤンクとペーストは OS のクリップボードと共有する。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+set autoindent
+set number
+set confirm
+set clipboard=unnamed
+set cursorline
+#+end_src
+
+インデントはスペース 4 つ。Vim script・TypeScript・JavaScript・Vue のファイルだけはスペース 2 つ。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+set tabstop=4
+set shiftwidth=4
+set softtabstop=4
+set expandtab
+autocmd! BufNewFile,BufRead *.vim,*.ts,*.tsx,*.js,*.vue setlocal tabstop=2 shiftwidth=2 softtabstop=2
+#+end_src
+
+コマンドラインの補完は一覧で出し、履歴は 5000 件残す。
+タブ文字は =>-= で見えるようにする。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+set wildmenu
+set history=5000
+
+set list
+set listchars=tab:>-
+#+end_src
+
+検索した語を強調する。検索語に大文字が入っているときだけ、大文字と小文字を区別する。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+set hlsearch
+set ignorecase
+set smartcase
+#+end_src
+
+** キー操作
+
+=[b= と =]b= でバッファを、 =C-h= と =C-l= でタブを移る。タブのキーは gitui と同じ（[[file:git-tui.org][git-tui.org]]）。
+=j= と =k= は、折り返した行の中でも見た目の 1 行ずつ動く。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+nnoremap [b <Cmd>bprev<CR>
+nnoremap ]b <Cmd>bnext<CR>
+
+nnoremap <C-l> gt
+nnoremap <C-h> gT
+
+nnoremap j gj
+nnoremap k gk
+vnoremap j gj
+vnoremap k gk
+#+end_src
+
+挿入モードとコマンドラインでは、 =C-a= ・ =C-e= ・ =C-f= ・ =C-b= で Emacs と同じようにカーソルを動かす。
+コマンドラインの =C-u= は、カーソルの位置によらず行全体を消す。
+コマンドラインの =C-b= と =C-f= は、補完の一覧が出ていればそれを閉じてから動く（ =<Space><BS>= で一覧を閉じる）。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+inoremap <C-a> <Home>
+inoremap <C-e> <End>
+inoremap <C-f> <Right>
+inoremap <C-b> <Left>
+
+cnoremap <C-a> <Home>
+cnoremap <C-u> <C-e><C-u>
+cnoremap <C-b> <Space><BS><Left>
+cnoremap <C-f> <Space><BS><Right>
+#+end_src
+
+リーダーキーはスペース。プラグインの設定でリーダーキーを使うので、プラグインを読み込む前に決める。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+let mapleader = "\<Space>"
+#+end_src
+
+** ヤンクの履歴
+
+ヤンクするたびに、レジスタ =a= 〜 =o= の中身を 1 つずつ後ろ（ =b= 〜 =p= ）へずらし、ヤンクした内容を =a= に入れる。
+直近 16 回のヤンクが =a= 〜 =p= に残る。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+autocmd! TextYankPost * :call yankukku#Yank()
+#+end_src
+
+#+begin_src vim :tangle ../config/nvim/autoload/yankukku.vim
+function! s:named_register()
+  let min=char2nr('a')
+  let max=char2nr('p')
+  let props= {'cur': min}
+
+  function! props.shift_register_contents() closure
+    for i in range(max - min)
+      let src_reg = getreginfo(nr2char(max - i - 1))
+      let dst_name = nr2char(max - i)
+      call setreg(dst_name, src_reg)
+    endfor
+  endfunction
+
+  return props
+endfunction
+
+let s:reg = s:named_register()
+
+function! yankukku#Yank()
+  call s:reg.shift_register_contents()
+  call setreg('a', @")
+endfunction
+#+end_src
+
+** 位置を保ったままコマンドを実行する
+
+=preserve#Preserve(command)= は、最後の検索パターンとカーソルの位置を保ったまま =command= を実行する。今はどこからも呼んでいない。
+
+#+begin_src vim :tangle ../config/nvim/autoload/preserve.vim
+function! preserve#Preserve(command)
+    let l:search = getreg('/')
+    let l:view = winsaveview()
+    execute 'keepjumps ' a:command
+    call winrestview(l:view)
+    call setreg('/', l:search)
+endfunction
+#+end_src
+
+** プラグインとファイルタイプの読み込み
+
+denops の待ち時間を長めにし、Deno の型検査を省いて起動を速くする。
+denops をデバッグするときは =g:denops#debug= を 1 にする。
+そのあと dpp でプラグインを読み込み（[[*プラグイン管理（dpp）]]）、Tree-sitter の設定を読む（[[*Tree-sitter]]）。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+let g:denops#plugin#wait_timeout = 60000
+let g:denops#server#wait_timeout = 60000
+let g:denops#debug = 0
+let g:denops_server_deno_args = ['--no-check']
+execute 'source' $"{'<sfile>'->expand()->fnamemodify(':h')}/dpp.vim"
+
+lua require('config.treesitter')
+
+filetype plugin indent on
+syntax enable
+#+end_src
+
+=/dev/null= はほかのプロセスが書き込むたびに更新時刻が変わるので、開いていると「ファイルが変更された」（W11）の確認が出る。
+=/dev/null= だけはこの確認をしない。
+
+#+begin_src vim :tangle ../config/nvim/rc/vimrc.vim
+augroup ignore_devnull_change
+  autocmd!
+  autocmd FileChangedShell /dev/null let v:fcs_choice = ''
+augroup END
+#+end_src
+
+* プラグイン管理（dpp）
+
+** 起動時の処理
+
+dpp.vim 本体と、dpp が使う denops と拡張は、dpp でインストールする前から必要になる。
+=~/.cache/dpp/repos= になければ git clone し、 =runtimepath= に足す。
+
+#+begin_src vim :tangle ../config/nvim/rc/dpp.vim
+let s:default_runtimepath = &runtimepath
+
+let s:dpp_dir = expand('~/.cache/dpp')
+if !isdirectory(s:dpp_dir)
+  call mkdir(s:dpp_dir, 'p')
+endif
+
+function! s:clone(repo)
+  let l:dir = s:dpp_dir . '/repos/github.com/' . a:repo
+  if !isdirectory(l:dir)
+    execute '!git clone https://github.com/' . a:repo l:dir
+  endif
+  execute 'set runtimepath^=' . l:dir
+endfunction
+
+call s:clone('vim-denops/denops.vim')
+call s:clone('Shougo/dpp.vim')
+call s:clone('Shougo/dpp-protocol-git')
+call s:clone('Shougo/dpp-ext-installer')
+call s:clone('Shougo/dpp-ext-toml')
+call s:clone('Shougo/dpp-ext-lazy')
+
+let s:dpp_config_path = expand('<sfile>:h:h') . '/dpp/config.ts'
+#+end_src
+
+プラグインがそろっているかを確かめる処理。
+まだ入っていないプラグインがあればインストールし、そろっていれば ddu を初期化する（[[*ファイルとバッファの検索（ddu）]]）。
+
+#+begin_src vim :tangle ../config/nvim/rc/dpp.vim
+function! s:dpp_ready() abort
+  let l:not_installed = dpp#sync_ext_action('installer', 'getNotInstalled')
+  if !empty(l:not_installed)
+    echomsg 'dpp: installing missing plugins...'
+    call dpp#async_ext_action('installer', 'install')
+    return
+  endif
+
+  try
+    call config#ddu#init()
+    echomsg 'dpp: ddu initialized.'
+  catch /^Vim\%((\a\+)\)\=:E117: Unknown function: config#ddu#init$/
+    echomsg 'dpp: ddu is not ready yet (config#ddu#init not found).'
+  catch
+    echomsg 'dpp: error during ddu initialization: ' . v:exception
+  endtry
+endfunction
+#+end_src
+
+起動時に state（ =~/.cache/dpp/nvim/state.vim= ）を読む。
+state がなければ、denops が動き出してから作る。
+state があっても、 =dpp/config.ts= か toml が state より新しければ作り直す。 =just tangle= で toml を書き換えたときも、次の起動で作り直される。
+作り直した state は、その次の起動から使われる。
+
+#+begin_src vim :tangle ../config/nvim/rc/dpp.vim
+if dpp#min#load_state(s:dpp_dir)
+  autocmd User DenopsReady
+  \ echomsg 'dpp: making state...' |
+  \ call dpp#make_state(s:dpp_dir, s:dpp_config_path)
+else
+  autocmd User DenopsReady call s:on_denops_ready()
+endif
+
+function! s:on_denops_ready() abort
+  if !empty(dpp#check_files(s:dpp_dir))
+    echomsg 'dpp: config changed, making state...'
+    call dpp#make_state(s:dpp_dir, s:dpp_config_path)
+    return
+  endif
+  call s:dpp_ready()
+endfunction
+#+end_src
+
+state には、作ったときの Neovim の =runtimepath= が入っている。
+Neovim を更新して state のパスが古くなっても、今の Neovim の runtime（標準の ftplugin やパーサーを含む）を =runtimepath= に残す。
+
+#+begin_src vim :tangle ../config/nvim/rc/dpp.vim
+for s:path in split(s:default_runtimepath, ',')
+  if index(split(&runtimepath, ','), s:path) < 0
+    execute 'set runtimepath+=' . fnameescape(s:path)
+  endif
+endfor
+#+end_src
+
+state を作った後と、プラグインをインストールした後にも、プラグインがそろっているかを確かめる。
+手で使うコマンドは =:DppInstall= ・ =:DppUpdate= ・ =:DppCache= （ =config.ts= の依存を Deno に取得させる）・ =:DppMakeState= 。
+
+#+begin_src vim :tangle ../config/nvim/rc/dpp.vim
+autocmd User Dpp:makeStatePost call s:dpp_ready()
+autocmd User Dpp:extActionPost:installer:install call s:dpp_ready()
+
+command! DppInstall call dpp#async_ext_action('installer', 'install')
+command! DppUpdate call dpp#async_ext_action('installer', 'update')
+command! DppCache call system('deno cache ' . s:dpp_config_path)
+execute 'command! DppMakeState call dpp#make_state("' . s:dpp_dir . '", "' . s:dpp_config_path . '")'
+#+end_src
+
+** state の作り方（config.ts）
+
+=toml/start.toml= は ~lazy = false~ 、 =toml/lazy.toml= は ~lazy = true~ を既定として読む。
+同じ名前のプラグインがあると、後に読んだ方が残る。
+2 つの toml を =checkFiles= として返すので、toml が変わると起動時に state が作り直される。
+
+#+begin_src typescript :tangle ../config/nvim/dpp/config.ts
+import {
+  BaseConfig,
+  ConfigReturn,
+  ContextBuilder,
+  Dpp,
+  Plugin,
+} from "https://deno.land/x/dpp_vim@v0.2.0/types.ts";
+import { Denops } from "https://deno.land/x/dpp_vim@v0.2.0/deps.ts";
+
+export class Config extends BaseConfig {
+  override async config(args: {
+    denops: Denops;
+    contextBuilder: ContextBuilder;
+    basePath: string;
+    dpp: Dpp;
+  }): Promise<ConfigReturn> {
+    args.contextBuilder.setGlobal({
+      protocols: ["git"],
+    });
+
+    const [context, options] = await args.contextBuilder.get(args.denops);
+
+    const configDir = await args.denops.call("stdpath", "config") as string;
+    const tomls = [
+      { path: `${configDir}/toml/start.toml`, lazy: false },
+      { path: `${configDir}/toml/lazy.toml`, lazy: true },
+    ];
+
+    const recordPlugins: Record<string, Plugin> = {};
+    const ftplugins: Record<string, string> = {};
+    const hooksFiles: string[] = [];
+
+    for (const toml of tomls) {
+      const tomlRes = await args.dpp.extAction(
+        args.denops,
+        context,
+        options,
+        "toml",
+        "load",
+        {
+          path: toml.path,
+          options: {
+            lazy: toml.lazy,
+          },
+        },
+      ) as {
+        plugins?: Plugin[];
+        ftplugins: Record<string, string>;
+        hooks_file: string;
+      } | undefined;
+
+      if (!tomlRes || !Array.isArray(tomlRes.plugins)) {
+        throw new Error(
+          `Failed to load TOML plugins: ${toml.path}. Check the preceding dpp-ext-toml error.`,
+        );
+      }
+
+      for (const plugin of tomlRes.plugins) {
+        recordPlugins[plugin.name] = plugin;
+      }
+
+      if (tomlRes.ftplugins) {
+        for (const [ft, code] of Object.entries(tomlRes.ftplugins)) {
+          ftplugins[ft] = (ftplugins[ft] || "") + code;
+        }
+      }
+
+      if (tomlRes.hooks_file) {
+        hooksFiles.push(tomlRes.hooks_file);
+      }
+    }
+
+    const lazyRes = await args.dpp.extAction(
+      args.denops,
+      context,
+      options,
+      "lazy",
+      "makeState",
+      {
+        plugins: Object.values(recordPlugins),
+      },
+    ) as ConfigReturn;
+
+    return {
+      ...lazyRes,
+      checkFiles: tomls.map((toml) => toml.path),
+      ftplugins,
+      hooksFiles,
+    };
+  }
+}
+#+end_src
+
+** dpp と denops
+
+dpp 本体と拡張も dpp のプラグインとして登録し、 =:DppUpdate= で更新する。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Shougo/dpp.vim'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-installer'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-toml'
+
+[[plugins]]
+repo = 'Shougo/dpp-ext-lazy'
+
+[[plugins]]
+repo = 'Shougo/dpp-protocol-git'
+#+end_src
+
+denops は、denops を使うプラグインを読み込むときに読み込む。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'vim-denops/denops.vim'
+on_source = ['md-render.vim', 'gin.vim', 'mr.vim', 'ddu.vim', 'aider.nvim']
+#+end_src
+
+* 見た目
+
+** 配色
+
+[[https://github.com/yorumicolors/yorumi.nvim][yorumi.nvim]] を使う。gitui も同じ配色にしている（[[file:git-tui.org][git-tui.org]]）。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'yorumicolors/yorumi.nvim'
+hook_add = '''
+  if has('termguicolors')
+    set termguicolors
+  endif
+'''
+hook_source = '''
+  colorscheme yorumi
+'''
+#+end_src
+
+** メッセージと通知
+
+[[https://github.com/folke/noice.nvim][noice.nvim]] でメッセージ・コマンドライン・通知の出し方を変える。
+
+- LSP の進捗は、画面の隅に小さく（ =mini= ）出す。
+- LSP のホバーなどの Markdown を noice で表示する。
+- 5 行以上のメッセージと、とても長い 1 行のメッセージは分割ウィンドウ（ =split= ）に出す。分割ウィンドウは =q= で閉じる。
+- 保存したときの「written」のメッセージは =mini= に出す。
+- 「-- INSERT --」などのモードの表示は出さない。
+- ポップアップと分割ウィンドウでは長い行を折り返す。
+- 検索のコマンドラインは画面の下に出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'MunifTanjim/nui.nvim'
+
+[[plugins]]
+repo = 'rcarriga/nvim-notify'
+
+[[plugins]]
+repo = 'folke/noice.nvim'
+depends = ['nui.nvim', 'nvim-notify']
+on_event = 'VimEnter'
+lua_source = '''
+  local status, noice = pcall(require, 'noice')
+  if status then
+    noice.setup({
+      lsp = {
+        progress = { enabled = true, view = "mini" },
+        override = {
+          ["vim.lsp.util.convert_input_to_markdown_lines"] = true,
+          ["vim.lsp.util.stylize_markdown"] = true,
+          ["cmp.entry.get_documentation"] = true,
+        },
+      },
+      views = {
+        popup = {
+          win_options = {
+            wrap = true,
+            linebreak = true,
+          },
+        },
+        split = {
+          enter = true,
+          win_options = {
+            wrap = true,
+            linebreak = true,
+          },
+        },
+      },
+      routes = {
+        {
+          filter = {
+            event = "msg_show",
+            any = {
+              { min_height = 5 },
+              { find = string.rep(".", 100) },
+            },
+          },
+          view = "split",
+        },
+        {
+          filter = { event = "msg_show", kind = "", find = "written" },
+          view = "mini",
+        },
+        {
+          filter = { event = "msg_showmode" },
+          skip = true,
+        },
+      },
+      presets = {
+        bottom_search = true,
+        command_palette = false,
+        long_message_to_split = true,
+        inc_rename = false,
+        lsp_doc_border = false,
+      },
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = "noice",
+      callback = function()
+        vim.keymap.set("n", "q", function()
+          vim.api.nvim_win_close(0, true)
+        end, { buffer = true, silent = true })
+      end,
+    })
+  end
+'''
+#+end_src
+
+** ステータスライン
+
+[[https://github.com/nvim-lualine/lualine.nvim][lualine.nvim]] を使う。右側に、noice が受け取ったメッセージと、入力中のコマンドを出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-lualine/lualine.nvim'
+on_event = 'VimEnter'
+lua_source = '''
+  local status, lualine = pcall(require, 'lualine')
+  if status then
+    lualine.setup({
+      sections = {
+        lualine_a = {'mode'},
+        lualine_b = {'branch', 'diff', 'diagnostics'},
+        lualine_c = {'filename'},
+        lualine_x = {
+          'encoding',
+          'fileformat',
+          'filetype',
+          {
+            function() return require("noice").api.status.message.get_hl() end,
+            cond = function() return require("noice").api.status.message.has() end,
+          },
+          {
+            function() return require("noice").api.status.command.get() end,
+            cond = function() return require("noice").api.status.command.has() end,
+            color = { fg = "#ff9e64" },
+          },
+        },
+        lualine_y = {'progress'},
+        lualine_z = {'location'}
+      },
+    })
+  end
+'''
+#+end_src
+
+vim-airline と tmuxline.vim も入れている。tmuxline は =:Tmuxline= で airline の見た目に合わせた tmux のステータスラインを作る。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'vim-airline/vim-airline'
+
+[[plugins]]
+repo = 'edkolev/tmuxline.vim'
+hook_add = '''
+  let g:tmuxline_theme = 'lucius'
+  let g:airline#extensions#tmuxline#enabled = 1
+'''
+depends = ['vim-airline']
+#+end_src
+
+** その他の表示
+
+indentLine はインデントを縦線で表示する。xterm-color-table は =:XtermColorTable= で 256 色の一覧を出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Yggdroot/indentLine'
+
+[[plugins]]
+repo = 'guns/xterm-color-table.vim'
+#+end_src
+
+押したキーを画面の右下に出す nvim-keycastr。画面を見せながら操作するときにコメントを外して使う。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+# [[plugins]]
+# repo = '4513ECHO/nvim-keycastr'
+# lua_add = '''
+#   local keycastr = require("keycastr")
+
+#   keycastr.config.set {
+#       ignore_mouse = true,
+#       position = "SE",
+#       win_config = {
+#           border = "rounded",
+#       },
+#   }
+
+#   keycastr.enable()
+# '''
+#+end_src
+
+* Tree-sitter
+
+** パーサーとハイライト
+
+パーサーは =stdpath('data')/site= に入れる。
+ファイルタイプが決まったら、そのバッファで Tree-sitter のハイライトを始める。パーサーがない言語では何もしない。
+この設定は =rc/vimrc.vim= から読む（[[*プラグインとファイルタイプの読み込み]]）。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter'
+#+end_src
+
+#+begin_src lua :tangle ../config/nvim/lua/config/treesitter.lua
+local ok, treesitter = pcall(require, "nvim-treesitter")
+if not ok then
+  return
+end
+
+treesitter.setup({
+  install_dir = vim.fn.stdpath("data") .. "/site",
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = vim.api.nvim_create_augroup("treesitter_start", { clear = true }),
+  callback = function()
+    pcall(vim.treesitter.start)
+  end,
+})
+#+end_src
+
+** Tree-sitter を使うプラグイン
+
+- nvim-treesitter-context：画面の上端に、カーソルのある関数などの先頭の行を出す。
+- treesj： =<Leader>o= で、引数やテーブルなどを 1 行と複数行で切り替える。
+- Comment.nvim： =gcc= などでコメントを付け外しする。Vue や TSX のように 1 つのファイルに複数の言語があるときは、nvim-ts-context-commentstring でカーソル位置の言語のコメント記号を使う。
+- nvim-ts-autotag：HTML などのタグを自動で閉じ、開始タグと終了タグの名前をそろえる。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'Wansmer/treesj'
+depends = ['nvim-treesitter']
+lua_source = '''
+  local status, treesj = pcall(require, 'treesj')
+  if status then
+    treesj.setup({
+      use_default_keymaps = false,
+    })
+    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
+  end
+'''
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter-context'
+
+[[plugins]]
+repo = 'JoosepAlviste/nvim-ts-context-commentstring'
+
+[[plugins]]
+repo = 'numToStr/Comment.nvim'
+lua_source = '''
+  local status, comment = pcall(require, 'Comment')
+  if status then
+    comment.setup {
+      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
+    }
+  end
+'''
+
+[[plugins]]
+repo = 'windwp/nvim-ts-autotag'
+lua_source = '''
+  local status, autotag = pcall(require, 'nvim-ts-autotag')
+  if status then
+    autotag.setup()
+  end
+'''
+#+end_src
+
+* 編集の補助
+
+emmet-vim で HTML を省略記法から展開する。展開した HTML の =lang= は =ja= にし、JSX と TSX でも使う。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'mattn/emmet-vim'
+hook_add = '''
+  let g:user_emmet_settings = {
+  \  'variables': {'lang': 'ja'},
+  \  'jsx': {'is_jsx': 1},
+  \  'tsx': {'is_tsx': 1},
+  \}
+'''
+#+end_src
+
+- vim-surround：括弧や引用符を足す・変える・消す。
+- vim-repeat：vim-surround などの操作も =.= で繰り返す。
+- vim-speeddating： =C-a= と =C-x= で日付や時刻も増減する。
+- vim-matchup： =%= で =if= と =endif= のような対になる語の間も移る。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'tpope/vim-surround'
+
+[[plugins]]
+repo = 'tpope/vim-repeat'
+
+[[plugins]]
+repo = 'tpope/vim-speeddating'
+
+[[plugins]]
+repo = 'andymass/vim-matchup'
+#+end_src
+
+winresizer は =C-t= でウィンドウの大きさを変えるモードに入る。縦は 3 行ずつ変える。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'simeji/winresizer'
+hook_add = '''
+  let g:winresizer_start_key = '<C-t>'
+  let g:winresizer_vert_resize = 3
+'''
+#+end_src
+
+- vim-fakeclip：クリップボードのない端末でも、クリップボードのレジスタを使えるようにする。
+- vim-autoread：ほかで書き換えられたファイルを読み直す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'kana/vim-fakeclip'
+
+[[plugins]]
+repo = 'djoshea/vim-autoread'
+#+end_src
+
+* 補完と日本語入力
+
+** 補完
+
+[[https://github.com/Shougo/ddc.vim][ddc.vim]] で補完し、候補は pum.vim のポップアップに出す。起動が終わったとき（ =VimEnter= ）に読み込む。
+
+候補が出ているときは、 =Tab= ・ =C-n= で次の候補、 =S-Tab= ・ =C-p= で前の候補を選び、 =Enter= で確定、 =C-e= で取り消す。
+候補が出ていないときは、どのキーも元の動きのまま。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'Shougo/pum.vim'
+on_source = 'ddc.vim'
+hook_post_source = '''
+  inoremap <expr> <Tab>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<Tab>"
+  inoremap <expr> <S-Tab> pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<S-Tab>"
+  inoremap <expr> <C-n>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<C-n>"
+  inoremap <expr> <C-p>   pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<C-p>"
+  inoremap <expr> <CR>    pum#visible() ? "<Cmd>call pum#map#confirm()<CR>" : "<CR>"
+  inoremap <expr> <C-e>   pum#visible() ? "<Cmd>call pum#map#cancel()<CR>" : "<C-e>"
+'''
+
+[[plugins]]
+repo = 'Shougo/ddc.vim'
+depends = ['denops.vim']
+on_event = 'VimEnter'
+hook_source = 'call config#ddc#init()'
+
+[[plugins]]
+repo = 'Shougo/ddc-ui-pum'
+depends = ['pum.vim']
+on_source = 'ddc.vim'
+#+end_src
+
+補完の候補は LSP（[[*LSP]]）・カーソルの周り・開いているバッファから集める。
+ddc-fuzzy であいまいに絞り込んで並べ、カーソルの後ろの文字と重なる部分は候補から除く。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'Shougo/ddc-source-around'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'matsui54/ddc-buffer'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'tani/ddc-fuzzy'
+on_source = 'ddc.vim'
+
+[[plugins]]
+repo = 'Shougo/ddc-filter-converter_remove_overlap'
+on_source = 'ddc.vim'
+#+end_src
+
+denops-popup-preview.vim は、選んでいる候補の説明をポップアップに出す。入れてあるが有効にはしていない（ =config#ddc#init()= の =popup_preview#enable()= のコメントを外すと有効になる）。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'matsui54/denops-popup-preview.vim'
+on_source = 'ddc.vim'
+#+end_src
+
+ddc の設定。大文字と小文字を区別しない。
+LSP の候補は =.= ・ =:= ・ =->= の直後なら、1 文字も打たなくても出す。
+skkeleton の候補の設定もあるが、 =sources= には入れていない。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddc.vim
+function! config#ddc#init()
+  " call popup_preview#enable()
+
+  call ddc#custom#patch_global({
+      \   'ui': 'pum',
+      \   'sources': ['lsp', 'around', 'buffer'],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'matchers': ['matcher_fuzzy'],
+      \       'sorters': ['sorter_fuzzy'],
+      \       'converters': ['converter_fuzzy', 'converter_remove_overlap'],
+      \       'ignoreCase': v:true,
+      \     },
+      \     'lsp': {
+      \       'mark': 'LSP',
+      \       'dup': 'keep',
+      \       'forceCompletionPattern': '\.\w*|:\w*|->\w*',
+      \       'keywordPattern': '\k+',
+      \     },
+      \     'skkeleton': {
+      \       'mark': 'Skkeleton',
+      \       'matchers': [],
+      \       'sorters': [],
+      \       'converters': [],
+      \       'isVolatile': v:true,
+      \       'minAutoCompleteLength': 1,
+      \     },
+      \     'around': {
+      \       'mark': 'Around',
+      \     },
+      \     'buffer': {
+      \       'mark': 'Buffer',
+      \     },
+      \   },
+      \   'sourceParams': {
+      \     'lsp': {
+      \       'enableResolveItem': v:true,
+      \       'enableAdditionalTextEdit': v:true,
+      \     },
+      \   },
+      \   'filterParams': {
+      \     'matcher_fuzzy': {
+      \       'splitMode': 'character',
+      \     },
+      \   },
+      \ })
+
+  call ddc#enable()
+endfunction
+#+end_src
+
+** 日本語入力
+
+[[https://github.com/vim-skk/skkeleton][skkeleton]] で SKK の日本語入力を使う。挿入モードとコマンドラインの =C-j= で始める。
+辞書は =~/.skk= に置く。個人の辞書は UTF-8、共有の辞書（ =SKK-JISYO.*= ）は EUC-JP。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'vim-skk/skkeleton'
+depends = ['denops.vim']
+on_map = {ic = '<Plug>(skkeleton-enable)'}
+hook_add = '''
+  inoremap <C-j> <Plug>(skkeleton-enable)
+  cnoremap <C-j> <Plug>(skkeleton-enable)
+'''
+hook_source = '''
+  call skkeleton#config({ 
+  \   'userDictionary': expand('~/.skk/skk-jisyo.utf8'),
+  \   'globalDictionaries': [
+  \     ['~/.skk/SKK-JISYO.L', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.geo', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.jinmei', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.propernoun', 'euc-jp'],
+  \     ['~/.skk/SKK-JISYO.station', 'euc-jp'],
+  \   ] 
+  \ })
+'''
+#+end_src
+
+* ファイルとバッファの検索（ddu）
+
+** プラグイン
+
+[[https://github.com/Shougo/ddu.vim][ddu.vim]] で、ファイル・バッファ・レジスタ・最近使ったファイルを一覧から選ぶ。
+最近使ったファイルは mr.vim が記録する。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo =  'Shougo/ddu.vim'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-ff'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-filer'
+
+[[plugins]]
+repo = 'ryota2357/ddu-column-icon_filename'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file_rec'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-buffer'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-register'
+
+[[plugins]]
+repo = 'lambdalisue/mr.vim'
+
+[[plugins]]
+repo = 'kuuote/ddu-source-mr'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_substring'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_hidden'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-sorter_alpha'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-word'
+#+end_src
+
+ddu-source-gin は、gin.vim（[[*git]]）の情報を ddu の一覧にする。使うときはコメントを外す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+# [[plugins]]
+# repo = 'lambdalisue/ddu-source-gin'
+#+end_src
+
+** 見た目と既定の動き
+
+一覧（ =ff= ）とファイラー（ =filer= ）は、画面の中央に浮かせたウィンドウに出し、右側にプレビューを出す。
+大きさは画面の高さの 7 割、幅は画面の半分の 7 割（ファイラーはその 2 倍）。
+一覧は開いたらすぐ、選んでいる項目をプレビューする。絞り込みの入力欄は最初は開かない。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! s:ddu_ui_default_settings() abort
+  let win_height = round(&lines * 0.7)
+  let win_width = round(&columns / 2 * 0.7)
+  let win_col = round(&columns / 2 * 0.3)
+  let win_row = round((&lines - win_height) / 4)
+
+  let ff_config = {
+      \     'startAutoAction': v:true,
+      \     'autoAction': {'name': 'preview'},
+      \     'previewFloating': v:true,
+      \     'startFilter': v:false,
+      \   }
+
+  let floating_config = {
+      \     'split': 'floating',
+      \     'floatingBorder': 'rounded',
+      \     'floatingTitlePos': 'center',
+      \     'filterSplitDirection': 'floating',
+      \     'filterFloatingPosition': 'bottom',
+      \     'filterFloatingTitle': 'Filter',
+      \     'filterFloatingTitlePos': 'center',
+      \     'prompt': '> ',
+      \     'previewSplit': 'vertical',
+      \     'previewFloatingTitle': 'Preview',
+      \     'previewFloatingTitlePos': 'center',
+      \     'previewFloatingBorder': 'rounded',
+      \     'winHeight': win_height,
+      \     'winWidth': win_width,
+      \     'winRow': win_row,
+      \     'winCol': win_col - 1,
+      \     'previewHeight': win_height,
+      \     'previewWidth': win_width,
+      \     'previewRow': win_row,
+      \     'previewCol': win_col + win_width + 1,
+      \     'highlights': {
+      \       'floating': 'Normal',
+      \       'floatingBorder': 'Statement',
+      \     },
+      \   }
+
+  let ff_params = extend(deepcopy(ff_config), floating_config)
+
+  let filer_params = {
+      \     'sort': 'filename',
+      \     'split': 'floating',
+      \     'floatingTitle': 'Filer',
+      \     'floatingTitlePos': 'center',
+      \     'floatingBorder': 'rounded',
+      \     'previewFloating': v:true,
+      \     'previewSplit': 'vertical',
+      \     'previewFloatingTitle': 'Preview',
+      \     'previewFloatingTitlePos': 'center',
+      \     'previewFloatingBorder': 'rounded',
+      \     'winHeight': win_height,
+      \     'winWidth': win_width * 2,
+      \     'winRow': win_row,
+      \     'winCol': win_col - 1,
+      \     'previewHeight': win_height,
+      \     'previewWidth': win_width,
+      \     'previewRow': win_row,
+      \     'previewCol': win_col + win_width + 1,
+      \     'highlights': {
+      \       'floating': 'Normal',
+      \       'floatingBorder': 'Statement',
+      \     },
+      \   }
+#+end_src
+
+絞り込みは部分一致で、大文字と小文字を区別しない。隠しファイルは出さない。
+ファイルを選ぶと開き、レジスタなどの語を選ぶとカーソルの後ろに貼り付ける。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+  call ddu#custom#patch_global({
+      \   'ui': 'ff',
+      \   'uiParams': {
+      \     'ff': ff_params,
+      \   },
+      \   'sourceOptions': {
+      \     '_': {
+      \       'matchers': ['matcher_substring', 'matcher_hidden'],
+      \       'ignoreCase': v:true,
+      \     },
+      \   },
+      \   'kindOptions': {
+      \     'file': {
+      \       'defaultAction': 'open',
+      \     },
+      \     'word': {
+      \       'defaultAction': 'append',
+      \     },
+      \   }
+      \ })
+#+end_src
+
+ファイラーは、ファイル名にアイコンを付けて名前の順に並べる。 =.git= などのディレクトリは出さない。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+  call ddu#custom#patch_local('filer', {
+      \   'ui': 'filer',
+      \   'uiParams': {
+      \     'filer': filer_params,
+      \   },
+      \   'sources': [
+      \     {
+      \       'name': 'file',
+      \       'params': {
+      \         'ignoredDirectories': ['.git', '.mypy_cache', '__pycache__', 'bin']
+      \       }
+      \     }
+      \   ],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'columns': ['icon_filename'],
+      \       'matchers': ['matcher_hidden'],
+      \       'sorters': ['sorter_alpha'],
+      \     },
+      \   },
+      \   'kindOptions': {
+      \     'file': {
+      \       'defaultAction': 'open',
+      \     },
+      \   }
+      \ })
+endfunction
+#+end_src
+
+** 一覧とファイラーのキー
+
+一覧のキー。
+
+| キー            | 動き                                          |
+|-----------------+-----------------------------------------------|
+| =Enter= ・ =o=  | 開く                                          |
+| =p=             | プレビューを出す・消す                        |
+| =Space=         | カーソルの位置に挿入する                      |
+| =t= ・ =s= ・ =v= | 新しいタブ・横に分割・縦に分割して開く      |
+| =i=             | 絞り込みの入力欄を開く                        |
+| =>=             | 隠しファイルを出す・隠す                      |
+| =q=             | 閉じる                                        |
+
+絞り込みの入力欄は、 =Enter= で閉じて一覧に戻る。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! s:ddu_ff_settings() abort
+  nnoremap <buffer><silent> <CR>
+        \ <Cmd>call ddu#ui#do_action('itemAction')<CR>
+  nnoremap <buffer><silent> o
+        \ <Cmd>call ddu#ui#do_action('itemAction')<CR>
+  nnoremap <buffer><silent> p
+        \ <Cmd>call ddu#ui#do_action('togglePreview')<CR>
+  nnoremap <buffer><silent> <Space>
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'insert'})<CR>
+  nnoremap <buffer><silent> t
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'tabe'}})<CR>
+  nnoremap <buffer><silent> s
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'split'}})<CR>
+  nnoremap <buffer><silent> v
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'vsplit'}})<CR>
+  nnoremap <buffer><silent> i
+        \ <Cmd>call ddu#ui#do_action('openFilterWindow')<CR>
+  nnoremap <buffer><silent> >
+        \ <Cmd>call config#ddu#updateOptions()<CR>
+  nnoremap <buffer><silent> q
+        \ <Cmd>call ddu#ui#do_action('quit')<CR>
+endfunction
+
+function! s:ddu_filter_settings() abort
+  inoremap <buffer><silent> <CR>
+        \ <Esc><Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+  nnoremap <buffer><silent> <CR>
+        \ <Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+  nnoremap <buffer><silent> q
+        \ <Cmd>call ddu#ui#do_action('closeFilterWindow')<CR>
+endfunction
+#+end_src
+
+ファイラーのキー。 =Enter= ・ =o= ・ =p= ・ =t= ・ =s= ・ =v= ・ =>= ・ =q= は一覧と同じで、 =Enter= と =o= はディレクトリならその中に入る。
+
+| キー | 動き                         |
+|------+------------------------------|
+| =n=  | ファイルを作る               |
+| =m=  | ディレクトリを作る           |
+| =d=  | 消す                         |
+| =r=  | 名前を変える                 |
+| =..= | 親のディレクトリに移る       |
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! s:ddu_filer_settings() abort
+  nnoremap <buffer><silent><expr> <CR>
+        \ ddu#ui#get_item()->get('isTree', v:false) ?
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow'})<CR>" :
+        \ "<Cmd>call ddu#ui#do_action('itemAction')<CR>"
+  nnoremap <buffer><silent><expr> o
+        \ ddu#ui#get_item()->get('isTree', v:false) ?
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow'})<CR>" :
+        \ "<Cmd>call ddu#ui#do_action('itemAction')<CR>"
+  nnoremap <buffer><silent> p
+        \ <Cmd>call ddu#ui#do_action('togglePreview')<CR>
+  nnoremap <buffer><silent><expr> t
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'tabe'}})<CR>"
+  nnoremap <buffer><silent><expr> s
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'split'}})<CR>"
+  nnoremap <buffer><silent><expr> v
+        \ "<Cmd>call ddu#ui#do_action('itemAction', {'params': {'command': 'vsplit'}})<CR>"
+  nnoremap <buffer><silent> n
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'newFile'})<CR>
+  nnoremap <buffer><silent> m
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'newDirectory'})<CR>
+  nnoremap <buffer><silent> d
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'delete'})<CR>
+  nnoremap <buffer><silent> r
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'rename'})<CR>
+  nnoremap <buffer><silent> ..
+        \ <Cmd>call ddu#ui#do_action('itemAction', {'name': 'narrow', 'params': {'path': '..'}})<CR>
+  nnoremap <buffer><silent> >
+        \ <Cmd>call config#ddu#updateOptions()<CR>
+  nnoremap <buffer><silent> q
+        \  <Cmd>call ddu#ui#do_action('quit')<CR>
+endfunction
+#+end_src
+
+=>= で隠しファイルの表示を切り替える。 =matcher_hidden= を付け外しして、一覧を作り直す。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! config#ddu#updateOptions()
+  call ddu#ui#do_action('updateOptions', {
+  \  'sourceOptions': {
+  \     '_': {
+  \       'matchers': config#ddu#toggleHidden(),
+  \     },
+  \   },
+  \ })
+  call ddu#ui#do_action('redraw', { 'method': 'refreshItems' })
+endfunction
+
+function! config#ddu#toggleHidden()
+  let current = ddu#custom#get_current(b:ddu_ui_name)
+  let source_options = get(current, 'sourceOptions', {})
+  let source_options_all = get(source_options, '_', {})
+  let matchers = get(source_options_all, 'matchers', [])
+  let matcher_idx = index(matchers, 'matcher_hidden')
+
+  if matcher_idx >= 0
+    call remove(matchers, matcher_idx)
+  else
+    call add(matchers, 'matcher_hidden')
+  endif
+  return matchers
+endfunction
+#+end_src
+
+** 呼び出すキー
+
+| キー        | 一覧                                                          |
+|-------------+---------------------------------------------------------------|
+| =<Leader>f= | ファイル（ =.git= ・ =node_modules= などの下は除く）         |
+| =<Leader>b= | バッファ                                                      |
+| =<Leader>r= | レジスタ                                                      |
+| =<Leader>m= | 最近使ったファイル                                            |
+| =<Leader>t= | ファイラー                                                    |
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! s:key_mapping()
+  nnoremap <silent> <Leader>f
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Files',
+      \     }
+      \   },
+      \   'sources': [
+      \     {
+      \       'name': 'file_rec',
+      \       'params': {
+      \         'ignoredDirectories': ['.cache', '.git', '.mypy_cache', '__pycache__', 'bin', '.npm', 'node_modules', 'go', 'deno']
+      \       }
+      \     }
+      \   ],
+      \ })<CR>
+  nnoremap <silent> <Leader>b
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Buffer',
+      \     }
+      \   },
+      \   'sources': [{'name': 'buffer'}],
+      \ })<CR>
+  nnoremap <silent> <Leader>r
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Register',
+      \     }
+      \   },
+      \   'sources': [{'name': 'register'}],
+      \   'sourceOptions': {
+      \     '_': {
+      \       'converters': ['filter_prefix'],
+      \     },
+      \   },
+      \ })<CR>
+  nnoremap <silent> <Leader>m
+      \ <Cmd>call ddu#start({
+      \   'uiParams': {
+      \     'ff': {
+      \       'floatingTitle': 'Most Recently Used files',
+      \     }
+      \   },
+      \   'sources': [{'name': 'mr'}],
+      \ })<CR>
+  nnoremap <silent> <Leader>t
+      \ <Cmd>call ddu#start({'name': 'filer'})<CR>
+endfunction
+#+end_src
+
+レジスタの一覧には、名前が小文字・ =+= ・ =*= のレジスタだけを出す（数字のレジスタなどは出さない）。
+
+#+begin_src typescript :tangle ../config/nvim/denops/@ddu-filters/filter_prefix.ts
+import {
+  BaseFilter,
+  DduItem,
+} from 'https://deno.land/x/ddu_vim@v3.5.0/types.ts';
+import { Denops } from 'https://deno.land/x/ddu_vim@v3.5.0/deps.ts';
+
+type Params = Record<string, never>;
+
+export class Filter extends BaseFilter<Params> {
+  override filter(args: {
+    denops: Denops;
+    items: DduItem[];
+  }): Promise<DduItem[]> {
+    return Promise.resolve(
+      args.items.filter((item) => {
+        const firstChar = item.word[0];
+        return firstChar == '+' || firstChar == '*' || firstChar >= 'a' && firstChar <= 'z';
+      }),
+    );
+  }
+
+  override params(): Params {
+    return {};
+  }
+}
+#+end_src
+
+** 初期化
+
+ここまでの設定とキーは、dpp がプラグインをそろえた後に =config#ddu#init()= でまとめて有効にする（[[*起動時の処理]]）。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/ddu.vim
+function! config#ddu#init()
+  call s:ddu_ui_default_settings()
+  call s:key_mapping()
+
+  autocmd FileType ddu-ff call s:ddu_ff_settings()
+  autocmd FileType ddu-ff-filter call s:ddu_filter_settings()
+
+  autocmd FileType ddu-filer call s:ddu_filer_settings()
+endfunction
+#+end_src
+
+* LSP
+
+** プラグイン
+
+LSP のサーバーは [[https://github.com/williamboman/mason.nvim][mason.nvim]] で入れ、Neovim 標準の LSP クライアント（ =vim.lsp= ）で使う。
+nvim-lspconfig は各サーバーの既定の設定を持つ。
+ddc-source-lsp で LSP の候補を補完に出す（[[*補完]]）。
+sqls.nvim は SQL のサーバー（sqls）のためのコマンドを足す。
+
+設定は mason-lspconfig.nvim を読み込むときに =lua/config/lspconfig.lua= から読む。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nanotee/sqls.nvim'
+
+[[plugins]]
+repo = 'Shougo/ddc-source-lsp'
+
+[[plugins]]
+repo = 'uga-rosa/ddc-source-lsp-setup'
+
+[[plugins]]
+repo = 'neovim/nvim-lspconfig'
+
+[[plugins]]
+repo = 'williamboman/mason.nvim'
+
+[[plugins]]
+repo = 'williamboman/mason-lspconfig.nvim'
+hook_source = '''
+  lua pcall(require, 'config.lspconfig')
+'''
+#+end_src
+
+** サーバーのインストール
+
+サーバーは自動では入れず、 =:MasonInstall= で使うものだけ入れる。
+=ensure_installed= のコメントアウトは、これまでに使ったサーバー。自動で入れるときはコメントを外す。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+require("ddc_source_lsp_setup").setup()
+
+require("mason").setup()
+require("mason-lspconfig").setup({
+    ensure_installed = {
+        -- "typos_lsp",
+        -- "harper_ls",
+        -- "ts_ls",
+        -- "gopls",
+        -- "lua_ls",
+        -- "fsautocomplete",
+        -- -- "clangd",
+        -- "pyright",
+        -- -- "sqls",
+    }
+})
+#+end_src
+
+** サーバーにつないだときの設定
+
+どのサーバーでも同じキーを使う。
+
+| キー           | 動き                         |
+|----------------+------------------------------|
+| =gh=           | ホバー                       |
+| =gd=           | 定義へ移る                   |
+| =gi=           | 実装へ移る                   |
+| =gr=           | 参照の一覧                   |
+| =gn=           | 名前を変える                 |
+| =ga=           | コードアクション             |
+| =g]= ・ =g[=   | 次・前の診断へ移る           |
+| =ge=           | 診断の内容を浮かせて出す     |
+
+=textDocument/format= に対応するサーバーなら、保存するときに整形する。
+=textDocument/documentHighlight= に対応するサーバーなら、カーソルを 1 秒止めたときに同じシンボルを強調する。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+local common_on_attach = function(client, bufnr)
+    local set_buf_keymap = function(mode, lhs, rhs)
+        local opts = {
+            noremap = true,
+            silent = true,
+        }
+        vim.api.nvim_buf_set_keymap(bufnr, mode, lhs, rhs, opts)
+    end
+
+    set_buf_keymap('n', 'gh', '<cmd>lua vim.lsp.buf.hover()<CR>')
+    set_buf_keymap('n', 'gd', '<cmd>lua vim.lsp.buf.definition()<CR>')
+    set_buf_keymap('n', 'gi', '<cmd>lua vim.lsp.buf.implementation()<CR>')
+    set_buf_keymap('n', 'gr', '<cmd>lua vim.lsp.buf.references()<CR>')
+    set_buf_keymap('n', 'gn', '<cmd>lua vim.lsp.buf.rename()<CR>')
+    set_buf_keymap('n', 'ga', '<cmd>lua vim.lsp.buf.code_action()<CR>')
+    set_buf_keymap('n', 'g]', '<cmd>lua vim.diagnostic.goto_next()<CR>')
+    set_buf_keymap('n', 'g[', '<cmd>lua vim.diagnostic.goto_prev()<CR>')
+    set_buf_keymap('n', 'ge', '<cmd>lua vim.diagnostic.open_float()<CR>')
+
+    if client:supports_method("textDocument/format") then
+        vim.cmd 'autocmd BufWritePre <buffer> lua vim.lsp.buf.format()'
+    end
+    if client:supports_method("textDocument/documentHighlight") then
+        vim.opt.updatetime = 1000
+        vim.api.nvim_set_hl(0, "LspReferenceText", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "LspReferenceRead", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "LspReferenceWrite", { ctermbg = 8 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignError", { ctermfg = 15, ctermbg = 9 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignWarn", { ctermfg = 0, ctermbg = 11 })
+        vim.api.nvim_set_hl(0, "DiagnosticSignInfo", { ctermfg = 15, ctermbg = 0 })
+        vim.cmd 'autocmd CursorHold <buffer> lua vim.lsp.buf.document_highlight()'
+        vim.cmd 'autocmd CursorMoved <buffer> lua vim.lsp.buf.clear_references()'
+    end
+end
+
+local lspconfig = require('lspconfig')
+
+vim.lsp.config('*', {
+    on_attach = common_on_attach
+})
+#+end_src
+
+** サーバーごとの設定
+
+- pyright：プロジェクトの =.venv= の Python を使う。コメントアウトは、import の整理・整形・解析を止めるときの設定。
+- clangd：コンパイルの設定がないファイルは C++17 として扱う。
+- lua_ls：Neovim の設定を書くので、 =vim= をグローバル変数として扱う。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+vim.lsp.config('pyright', {
+    settings = {
+        -- pyright = {
+        -- disableOrganizeImports = true,
+        -- },
+        python = {
+            pythonPath = '.venv/bin/python',
+            -- formatting = {
+            --     provider = "none",
+            -- },
+            -- analysis = {
+            --     ignore = { '*' }
+            -- },
+        },
+    },
+})
+
+vim.lsp.config('clangd', {
+    init_options = {
+        fallbackFlags = { '-std=c++17' },
+    },
+})
+
+vim.lsp.config('lua_ls', {
+    settings = {
+        Lua = {
+            diagnostics = {
+                globals = { "vim" }
+            }
+        }
+    }
+})
+#+end_src
+
+fsautocomplete（F#）には、 =dotnet --list-runtimes= から求めた =DOTNET_ROOT= を渡す。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+local function find_dotnet_root()
+    for _, line in ipairs(vim.fn.systemlist({ "dotnet", "--list-runtimes" })) do
+        local runtime_dir = line:match("%[(.-)%]")
+        if runtime_dir then
+            return vim.fs.dirname(vim.fs.dirname(runtime_dir))
+        end
+    end
+end
+
+local dotnet_root = find_dotnet_root()
+vim.lsp.config('fsautocomplete', {
+    cmd_env = dotnet_root and {
+        DOTNET_ROOT = dotnet_root,
+    } or nil,
+})
+#+end_src
+
+sqls は手元の PostgreSQL（ =127.0.0.1:5432= ）につなぐ。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+vim.lsp.config('sqls', {
+    on_attach = function(client, bufnr)
+        require('sqls').on_attach(client, bufnr)
+        common_on_attach(client, bufnr)
+    end,
+    settings = {
+        sqls = {
+            connections = {
+                {
+                    driver = 'postgresql',
+                    dataSourceName =
+                    'host=127.0.0.1 port=5432 user=postgres password=secret dbname=postgres sslmode=disable',
+                },
+            },
+        },
+    },
+})
+#+end_src
+
+mason で入れたサーバーをすべて有効にする。
+診断は下線で示し、行末には出さない。
+
+#+begin_src lua :tangle ../config/nvim/lua/config/lspconfig.lua
+vim.lsp.enable(require('mason-lspconfig').get_installed_servers())
+
+vim.lsp.handlers["textDocument/publishDiagnostics"] = vim.lsp.with(
+    vim.lsp.diagnostic.on_publish_diagnostics, {
+        underline = true,
+        virtual_text = false,
+    }
+)
+#+end_src
+
+* git
+
+** gin.vim
+
+[[https://github.com/lambdalisue/gin.vim][gin.vim]] で git を操作する。
+
+| キー         | 動き           |
+|--------------+----------------|
+| =<Leader>gs= | 状態           |
+| =<Leader>gc= | コミット       |
+| =<Leader>ga= | すべて add     |
+| =<Leader>gp= | push           |
+| =<Leader>gl= | ログ           |
+| =<Leader>gd= | 差分           |
+| =<Leader>gb= | ブランチ       |
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/gin.vim'
+depends = ['denops.vim']
+on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
+hook_source = 'call config#gin#init()'
+hook_add = '''
+  nnoremap <Leader>gs <Cmd>GinStatus<CR>
+  nnoremap <Leader>gc <Cmd>Gin commit<CR>
+  nnoremap <Leader>ga <Cmd>Gin add .<CR>
+  nnoremap <Leader>gp <Cmd>Gin push<CR>
+  nnoremap <Leader>gl <Cmd>GinLog<CR>
+  nnoremap <Leader>gd <Cmd>GinDiff<CR>
+  nnoremap <Leader>gb <Cmd>GinBranch<CR>
+'''
+#+end_src
+
+gin の差分・ログ・状態のバッファでは、1 文字のキーでほかの画面に移る。
+
+| キー | 動き                                         |
+|------+----------------------------------------------|
+| =c=  | コミット                                     |
+| =s=  | 状態                                         |
+| =L=  | ログ（グラフ付き、1 行ずつ）                 |
+| =d=  | ステージした差分                             |
+| =q=  | 閉じる                                       |
+| =p=  | push（始めたことを通知する）                 |
+| =P=  | pull（始めたことを通知する）                 |
+
+状態のバッファでは =h= でステージし、 =l= でステージから外す。ビジュアルモードで選んだ行にもまとめて使える。
+コミットメッセージのバッファでは、 =<Leader>a= で確定し、 =<Leader>c= でやめる。
+
+#+begin_src vim :tangle ../config/nvim/autoload/config/gin.vim
+function! config#gin#init() abort
+  augroup gin_settings
+    autocmd!
+    autocmd FileType gin-diff,gin-log,gin-status call s:gin_common_settings()
+    autocmd FileType gin-status call s:gin_status_settings()
+    autocmd FileType gitcommit call s:gin_commit_settings()
+  augroup END
+endfunction
+
+function! s:gin_common_settings() abort
+  nnoremap <buffer><silent> c <Cmd>Gin commit<CR>
+  nnoremap <buffer><silent> s <Cmd>GinStatus<CR>
+  nnoremap <buffer><silent> L <Cmd>GinLog --graph --oneline<CR>
+  nnoremap <buffer><silent> d <Cmd>GinDiff --cached<CR>
+  nnoremap <buffer><silent> q <Cmd>bdelete<CR>
+
+  nnoremap <buffer><silent> p <Cmd>lua vim.notify("Gin push")<CR><Cmd>Gin push<CR>
+  nnoremap <buffer><silent> P <Cmd>lua vim.notify("Gin pull")<CR><Cmd>Gin pull<CR>
+endfunction
+
+function! s:gin_status_settings() abort
+  nmap <buffer><silent> h <Plug>(gin-action-stage)
+  nmap <buffer><silent> l <Plug>(gin-action-unstage)
+  xmap <buffer><silent> h <Plug>(gin-action-stage)
+  xmap <buffer><silent> l <Plug>(gin-action-unstage)
+endfunction
+
+function! s:gin_commit_settings() abort
+  nnoremap <buffer><silent> <leader>a <Cmd>Apply<CR>
+  nnoremap <buffer><silent> <leader>c <Cmd>Cancel<CR>
+endfunction
+#+end_src
+
+** そのほか
+
+- guise.vim：Neovim の中の端末で git がエディタを開くとき（ =git commit= など）、新しい Neovim を起動せずに今の Neovim で開く。
+- gitsigns.nvim：行番号の左に、変更した行の印を出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/guise.vim'
+depends = ['denops.vim']
+
+[[plugins]]
+repo = 'lewis6991/gitsigns.nvim'
+on_event = 'BufRead'
+lua_source = '''
+  local status, gitsigns = pcall(require, 'gitsigns')
+  if status then
+    gitsigns.setup()
+  end
+'''
+#+end_src
+
+* Markdown と org
+
+** Markdown のプレビュー
+
+bufpreview.vim は =:PreviewMarkdown= でブラウザにプレビューを出す。
+
+md-render.nvim は =<Leader>p= で、整形した Markdown を新しいタブに出す。
+日本語の折り返しの位置は budoux.lua で決め、アイコンは nvim-web-devicons で出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'kat0h/bufpreview.vim'
+on_ft = ['markdown']
+build = 'deno task prepare'
+
+[[plugins]]
+repo ='nvim-tree/nvim-web-devicons'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo ='delphinus/budoux.lua'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo = 'delphinus/md-render.nvim'
+depends = ['denops.vim', 'nvim-web-devicons', 'budoux.lua']
+on_ft = ['markdown']
+lua_source = 'vim.keymap.set("n", "<leader>p", "<Plug>(md-render-preview-tab)")'
+#+end_src
+
+** orgmode
+
+[[https://github.com/nvim-orgmode/orgmode][nvim-orgmode]] で =~/workspace/org= の下の org ファイルを扱う。
+
+- アジェンダは =~/workspace/org= の下のすべての org ファイルから作る。
+- キャプチャは =~/workspace/org/inbox/capture.org= に入れる。 =m= で「メモ」の見出しに、 =t= で「やること」の見出しに TODO として足す。
+- org ファイルは折りたたまずに開く。
+
+dpp は orgmode の =ftplugin/org.vim= を先に読むので、そこで =b:did_ftplugin= が立ち、 =ftplugin/org.lua= が何もしないまま終わる。
+そこで org のバッファでは、 =org.vim= の設定を取り消してから =org.lua= を読み直す。
+この autocmd を ftplugin の読み込みより後に動かすため、先に =filetype plugin on= を実行してから登録する。
+orgmode の設定がもう効いているバッファ（ =omnifunc= が orgmode のもの）と、ソースブロックを編集する一時ウィンドウでは何もしない。
+
+この dotfiles の org の書き出し（ =just tangle= ）は、この設定を読まずに orgmode を使う（[[file:README.org][README.org]]）。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'nvim-orgmode/orgmode'
+lua_source = '''
+  require('orgmode').setup({
+    org_agenda_files = '~/workspace/org/**/*.org',
+    org_default_notes_file = '~/workspace/org/inbox/capture.org',
+    org_capture_templates = {
+      m = {
+        description = 'メモ',
+        template = '* %?\n  %u',
+        headline = 'メモ',
+        properties = { empty_lines = 1 },
+      },
+      t = {
+        description = 'やること',
+        template = '* TODO %?\n  %u',
+        headline = 'やること',
+        properties = { empty_lines = 1 },
+      },
+    },
+    org_startup_folded = 'showeverything',
+  })
+
+  vim.cmd('filetype plugin on')
+  vim.api.nvim_create_autocmd('FileType', {
+    group = vim.api.nvim_create_augroup('config_orgmode', { clear = true }),
+    pattern = 'org',
+    callback = function()
+      if vim.bo.omnifunc == 'v:lua.orgmode.omnifunc' or vim.b.org_tmp_edit_window then
+        return
+      end
+      if vim.b.undo_ftplugin then
+        vim.cmd(vim.b.undo_ftplugin)
+      end
+      vim.b.did_ftplugin = nil
+      vim.b.undo_ftplugin = nil
+      vim.cmd('runtime! ftplugin/org.lua')
+    end,
+  })
+'''
+#+end_src
+
+* AI
+
+- nvim-aibo：AI のコマンドラインツールを Neovim の端末で動かし、入力は浮かせたウィンドウで書く。
+- aider.nvim： =:AiderOpen= で aider を開く。aider に渡すファイルは、開いているバッファに合わせて自動で増減する。
+- copilot.vim：挿入モードに入ったときに読み込み、GitHub Copilot の補完を出す。
+
+#+begin_src toml :tangle ../config/nvim/toml/start.toml
+[[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+lua_source = '''
+  local status, aibo = pcall(require, 'aibo')
+  if status then
+    aibo.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'joshuavial/aider.nvim'
+depends = ['denops.vim']
+on_cmd = 'AiderOpen'
+lua_source = '''
+  local status, aider = pcall(require, 'aider')
+  if status then
+    aider.setup({
+      auto_manage_context = true,
+      default_bindings = true,
+    })
+  end
+'''
+#+end_src
+
+#+begin_src toml :tangle ../config/nvim/toml/lazy.toml
+[[plugins]]
+repo = 'github/copilot.vim'
+on_event = 'InsertEnter'
+#+end_src

@@ -21,14 +21,9 @@ export class Config extends BaseConfig {
     const [context, options] = await args.contextBuilder.get(args.denops);
 
     const configDir = await args.denops.call("stdpath", "config") as string;
-    const tomlDir = `${configDir}/toml`;
     const tomls = [
-      { path: `${tomlDir}/dpp.toml`, lazy: false },
-      { path: `${tomlDir}/dein.toml`, lazy: false },
-      { path: `${tomlDir}/ddu.toml`, lazy: false },
-      { path: `${tomlDir}/dein_lazy.toml`, lazy: true },
-      { path: `${tomlDir}/nvim.toml`, lazy: false },
-      { path: `${tomlDir}/nvim_lazy.toml`, lazy: true },
+      { path: `${configDir}/toml/start.toml`, lazy: false },
+      { path: `${configDir}/toml/lazy.toml`, lazy: true },
     ];
 
     const recordPlugins: Record<string, Plugin> = {};
@@ -88,6 +83,7 @@ export class Config extends BaseConfig {
 
     return {
       ...lazyRes,
+      checkFiles: tomls.map((toml) => toml.path),
       ftplugins,
       hooksFiles,
     };

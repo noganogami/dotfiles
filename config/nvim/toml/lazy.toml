@@ -1,9 +1,6 @@
 [[plugins]]
 repo = 'vim-denops/denops.vim'
 on_source = ['md-render.vim', 'gin.vim', 'mr.vim', 'ddu.vim', 'aider.nvim']
-# hook_add = '''
-#   let g:denops#debug = 1
-# '''
 
 [[plugins]]
 repo = 'Shougo/pum.vim'
@@ -33,15 +30,15 @@ repo = 'Shougo/ddc-source-around'
 on_source = 'ddc.vim'
 
 [[plugins]]
+repo = 'matsui54/ddc-buffer'
+on_source = 'ddc.vim'
+
+[[plugins]]
 repo = 'tani/ddc-fuzzy'
 on_source = 'ddc.vim'
 
 [[plugins]]
 repo = 'Shougo/ddc-filter-converter_remove_overlap'
-on_source = 'ddc.vim'
-
-[[plugins]]
-repo = 'matsui54/ddc-buffer'
 on_source = 'ddc.vim'
 
 [[plugins]]
@@ -68,6 +65,25 @@ hook_source = '''
   \   ] 
   \ })
 '''
+
+[[plugins]]
+repo = 'kat0h/bufpreview.vim'
+on_ft = ['markdown']
+build = 'deno task prepare'
+
+[[plugins]]
+repo ='nvim-tree/nvim-web-devicons'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo ='delphinus/budoux.lua'
+on_source = ['md-render.nvim']
+
+[[plugins]]
+repo = 'delphinus/md-render.nvim'
+depends = ['denops.vim', 'nvim-web-devicons', 'budoux.lua']
+on_ft = ['markdown']
+lua_source = 'vim.keymap.set("n", "<leader>p", "<Plug>(md-render-preview-tab)")'
 
 [[plugins]]
 repo = 'github/copilot.vim'

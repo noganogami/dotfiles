@@ -16,12 +16,12 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 | [[file:alacritty.org]]    | =config/alacritty/alacritty.toml=                                   |
 | [[file:shell.org]]        | =config/sheldon/plugins.toml=                                       |
 | [[file:packages.org]]     | =Brewfile= 、 =prototools=                                          |
+| [[file:nvim.org]]         | =config/nvim/= の下のすべてのファイル                               |
 
 ここにない設定ファイルは、ファイルを直接編集する。org にしないのは次のもの。
 
 - アプリが自分で書き換えるファイル（ =config/karabiner/= 、 =skk/= の辞書）
 - 手で書く設定ではないデータ（ =config/wezterm/colors/= の配色、 =config/gitui/yorumi-abyss.tmTheme= ）
-- nvim の設定（ =config/nvim/= ）
 - org で包む意味の薄いもの（ =config/codex/AGENTS.md= 、Windows 用の =config/komorebi/= ）
 - 書き出しの仕組みそのもの（ =justfile= 、 =install.sh= 、 =scripts/= ）
 
@@ -44,6 +44,9 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
   コミットメッセージのテンプレートのように、コメントそのものが設定の中身であるものは例外。
 - 今は使わないが、コメントを外せば使える設定はコメントアウトのまま残してよい。何のための設定かは本文に書く。
 - =#!= で始まるファイルには実行権限が付く。
+- [[file:nvim.org][nvim.org]] だけは、見出しを話題で分け、書き出し先をブロックごとに =:tangle= で指定する。
+  プラグインの定義のように、1 つのファイルへいくつもの話題から書き出すため。
+  同じファイルへのブロックは、org に書いた順に並ぶ。
 
 * 使い方
 
@@ -55,6 +58,9 @@ org のソースブロックを nvim-orgmode の tangle で書き出し、生成
 - =just check= ：org と一致しないファイルの差分を、直接書き換えられたのか、org の変更をまだ書き出していないのかと合わせて表示する。ファイルは書き換えない。
 
 =just tangle= は nvim の設定を読まずに nvim を起動し、dpp がインストールした orgmode だけを読み込む（ =scripts/tangle-init.lua= ）。
+nvim の設定も org から書き出すので、書き出した設定が壊れていても tangle で直せるようにするため。
+
+nvim の toml を書き出すと、次に nvim を起動したときに dpp の state が作り直される。
 
 前回書き出した内容は =.git/org-tangle-state.json= に記録する（リポジトリには入らない）。記録がなければ、コミットされている版と比べる。
 

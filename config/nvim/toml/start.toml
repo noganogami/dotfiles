@@ -1,63 +1,17 @@
 [[plugins]]
-repo = 'nvim-treesitter/nvim-treesitter'
+repo = 'Shougo/dpp.vim'
 
 [[plugins]]
-repo = 'Wansmer/treesj'
-depends = ['nvim-treesitter']
-lua_source = '''
-  local status, treesj = pcall(require, 'treesj')
-  if status then
-    treesj.setup({
-      use_default_keymaps = false,
-    })
-    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
-  end
-'''
+repo = 'Shougo/dpp-ext-installer'
 
 [[plugins]]
-repo = 'nvim-treesitter/nvim-treesitter-context'
+repo = 'Shougo/dpp-ext-toml'
 
 [[plugins]]
-repo = 'JoosepAlviste/nvim-ts-context-commentstring'
+repo = 'Shougo/dpp-ext-lazy'
 
 [[plugins]]
-repo = 'windwp/nvim-ts-autotag'
-lua_source = '''
-  local status, autotag = pcall(require, 'nvim-ts-autotag')
-  if status then
-    autotag.setup()
-  end
-'''
-
-[[plugins]]
-repo = 'mattn/emmet-vim'
-hook_add = '''
-  let g:user_emmet_settings = {
-  \  'variables': {'lang': 'ja'},
-  \  'jsx': {'is_jsx': 1},
-  \  'tsx': {'is_tsx': 1},
-  \}
-'''
-
-[[plugins]]
-repo = 'numToStr/Comment.nvim'
-lua_source = '''
-  local status, comment = pcall(require, 'Comment')
-  if status then
-    comment.setup {
-      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
-    }
-  end
-'''
-
-[[plugins]]
-repo = 'lambdalisue/nvim-aibo'
-lua_source = '''
-  local status, aibo = pcall(require, 'aibo')
-  if status then
-    aibo.setup()
-  end
-'''
+repo = 'Shougo/dpp-protocol-git'
 
 [[plugins]]
 repo = 'yorumicolors/yorumi.nvim'
@@ -136,7 +90,6 @@ lua_source = '''
       },
     })
 
-    -- Noice の split バッファで 'q' を有効にする
     vim.api.nvim_create_autocmd("FileType", {
       pattern = "noice",
       callback = function()
@@ -181,6 +134,164 @@ lua_source = '''
 '''
 
 [[plugins]]
+repo = 'vim-airline/vim-airline'
+
+[[plugins]]
+repo = 'edkolev/tmuxline.vim'
+hook_add = '''
+  let g:tmuxline_theme = 'lucius'
+  let g:airline#extensions#tmuxline#enabled = 1
+'''
+depends = ['vim-airline']
+
+[[plugins]]
+repo = 'Yggdroot/indentLine'
+
+[[plugins]]
+repo = 'guns/xterm-color-table.vim'
+
+# [[plugins]]
+# repo = '4513ECHO/nvim-keycastr'
+# lua_add = '''
+#   local keycastr = require("keycastr")
+
+#   keycastr.config.set {
+#       ignore_mouse = true,
+#       position = "SE",
+#       win_config = {
+#           border = "rounded",
+#       },
+#   }
+
+#   keycastr.enable()
+# '''
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter'
+
+[[plugins]]
+repo = 'Wansmer/treesj'
+depends = ['nvim-treesitter']
+lua_source = '''
+  local status, treesj = pcall(require, 'treesj')
+  if status then
+    treesj.setup({
+      use_default_keymaps = false,
+    })
+    vim.keymap.set('n', '<leader>o', require('treesj').toggle)
+  end
+'''
+
+[[plugins]]
+repo = 'nvim-treesitter/nvim-treesitter-context'
+
+[[plugins]]
+repo = 'JoosepAlviste/nvim-ts-context-commentstring'
+
+[[plugins]]
+repo = 'numToStr/Comment.nvim'
+lua_source = '''
+  local status, comment = pcall(require, 'Comment')
+  if status then
+    comment.setup {
+      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
+    }
+  end
+'''
+
+[[plugins]]
+repo = 'windwp/nvim-ts-autotag'
+lua_source = '''
+  local status, autotag = pcall(require, 'nvim-ts-autotag')
+  if status then
+    autotag.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'mattn/emmet-vim'
+hook_add = '''
+  let g:user_emmet_settings = {
+  \  'variables': {'lang': 'ja'},
+  \  'jsx': {'is_jsx': 1},
+  \  'tsx': {'is_tsx': 1},
+  \}
+'''
+
+[[plugins]]
+repo = 'tpope/vim-surround'
+
+[[plugins]]
+repo = 'tpope/vim-repeat'
+
+[[plugins]]
+repo = 'tpope/vim-speeddating'
+
+[[plugins]]
+repo = 'andymass/vim-matchup'
+
+[[plugins]]
+repo = 'simeji/winresizer'
+hook_add = '''
+  let g:winresizer_start_key = '<C-t>'
+  let g:winresizer_vert_resize = 3
+'''
+
+[[plugins]]
+repo = 'kana/vim-fakeclip'
+
+[[plugins]]
+repo = 'djoshea/vim-autoread'
+
+[[plugins]]
+repo =  'Shougo/ddu.vim'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-ff'
+
+[[plugins]]
+repo = 'Shougo/ddu-ui-filer'
+
+[[plugins]]
+repo = 'ryota2357/ddu-column-icon_filename'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file_rec'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-buffer'
+
+[[plugins]]
+repo = 'Shougo/ddu-source-register'
+
+[[plugins]]
+repo = 'lambdalisue/mr.vim'
+
+[[plugins]]
+repo = 'kuuote/ddu-source-mr'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_substring'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-matcher_hidden'
+
+[[plugins]]
+repo = 'Shougo/ddu-filter-sorter_alpha'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-file'
+
+[[plugins]]
+repo = 'Shougo/ddu-kind-word'
+
+# [[plugins]]
+# repo = 'lambdalisue/ddu-source-gin'
+
+[[plugins]]
 repo = 'nanotee/sqls.nvim'
 
 [[plugins]]
@@ -199,20 +310,6 @@ repo = 'williamboman/mason.nvim'
 repo = 'williamboman/mason-lspconfig.nvim'
 hook_source = '''
   lua pcall(require, 'config.lspconfig')
-'''
-
-[[plugins]]
-repo = 'joshuavial/aider.nvim'
-depends = ['denops.vim']
-on_cmd = 'AiderOpen'
-lua_source = '''
-  local status, aider = pcall(require, 'aider')
-  if status then
-    aider.setup({
-      auto_manage_context = true,
-      default_bindings = true,
-    })
-  end
 '''
 
 [[plugins]]
@@ -267,13 +364,11 @@ lua_source = '''
     org_startup_folded = 'showeverything',
   })
 
-  -- Register after the ftplugin loader so this also works on repeated FileType.
   vim.cmd('filetype plugin on')
   vim.api.nvim_create_autocmd('FileType', {
     group = vim.api.nvim_create_augroup('config_orgmode', { clear = true }),
     pattern = 'org',
     callback = function()
-      -- dpp loads org.vim first, whose b:did_ftplugin makes org.lua skip setup.
       if vim.bo.omnifunc == 'v:lua.orgmode.omnifunc' or vim.b.org_tmp_edit_window then
         return
       end
@@ -285,4 +380,27 @@ lua_source = '''
       vim.cmd('runtime! ftplugin/org.lua')
     end,
   })
+'''
+
+[[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+lua_source = '''
+  local status, aibo = pcall(require, 'aibo')
+  if status then
+    aibo.setup()
+  end
+'''
+
+[[plugins]]
+repo = 'joshuavial/aider.nvim'
+depends = ['denops.vim']
+on_cmd = 'AiderOpen'
+lua_source = '''
+  local status, aider = pcall(require, 'aider')
+  if status then
+    aider.setup({
+      auto_manage_context = true,
+      default_bindings = true,
+    })
+  end
 '''
