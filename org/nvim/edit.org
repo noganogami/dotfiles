@@ -6,7 +6,6 @@
 ** パーサーとハイライト
 
 パーサーは =stdpath('data')/site= に入れる。
-ファイルタイプが決まったら、そのバッファで Tree-sitter のハイライトを始める。パーサーがない言語では何もしない。
 この設定は =rc/vimrc.vim= から読む（[[file:base.org::*プラグインとファイルタイプの読み込み][base.org]]）。
 
 #+begin_src toml :tangle ../../config/nvim/toml/start.toml
@@ -23,12 +22,86 @@ end
 treesitter.setup({
   install_dir = vim.fn.stdpath("data") .. "/site",
 })
+#+end_src
 
+使うパーサー。入っていないものだけを、起動したときに裏でビルドして入れる。
+ビルドには =tree-sitter= コマンドを使う（[[file:../packages.org][../packages.org]] で入れる）。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/treesitter.lua
+treesitter.install({
+  "bash",
+  "java",
+  "json",
+  "just",
+  "markdown",
+  "markdown_inline",
+  "proto",
+  "python",
+  "toml",
+  "typescript",
+  "vim",
+  "yaml",
+})
+#+end_src
+
+ファイルタイプが決まったら、そのバッファで Tree-sitter のハイライトを始める。パーサーがない言語では何もしない。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/treesitter.lua
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("treesitter_start", { clear = true }),
   callback = function()
     pcall(vim.treesitter.start)
   end,
+})
+#+end_src
+
+** toml の色
+
+toml は、Vim 標準の色付け（ =syntax/toml.vim= ）と同じ見た目にする。
+nvim-treesitter のクエリのままだと、 =[[plugins]]= のようなテーブルの見出しと ~=~ が、どちらもキーと同じ色になる。
+Vim 標準の色付けでは、見出しは =Title= の色、 ~=~ は地の文字の色になっている。
+
+テーブルの見出し（括弧と名前）を =@markup.heading= として取り出すクエリを、nvim-treesitter のクエリに足す（ =; extends= ）。
+中の =bare_key= には nvim-treesitter のクエリが =@property= を付けているので、優先度を上げて上書きする。
+
+#+begin_src query :tangle ../../config/nvim/queries/toml/highlights.scm
+; extends
+
+(table
+  [
+    "["
+    "]"
+    (bare_key)
+    (dotted_key)
+    (quoted_key)
+  ] @markup.heading
+  (#set! priority 105))
+
+(table_array_element
+  [
+    "[["
+    "]]"
+    (bare_key)
+    (dotted_key)
+    (quoted_key)
+  ] @markup.heading
+  (#set! priority 105))
+#+end_src
+
+toml の見出しは =Title= に、 ~=~ は地の文字の色にする。どちらも toml だけに効く名前（ =@markup.heading.toml= ・ =@operator.toml= ）に色を付けるので、ほかの言語の見出しや演算子の色は変わらない。
+=@operator.toml= は =Normal= にリンクすると背景色まで付いてカーソル行の色が途切れるので、文字の色だけを写す。
+配色を読み込むと色が消えるので、 =ColorScheme= のたびに付け直す。
+
+#+begin_src lua :tangle ../../config/nvim/lua/config/treesitter.lua
+local function set_toml_highlights()
+  vim.api.nvim_set_hl(0, "@markup.heading.toml", { link = "Title" })
+  vim.api.nvim_set_hl(0, "@operator.toml", { fg = vim.api.nvim_get_hl(0, { name = "Normal" }).fg })
+end
+
+set_toml_highlights()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("treesitter_toml_highlights", { clear = true }),
+  callback = set_toml_highlights,
 })
 #+end_src
 
