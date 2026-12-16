@@ -44,10 +44,8 @@ orgmode の設定がもう効いているバッファ（ =omnifunc= が orgmode 
 
 この dotfiles の org の書き出し（ =just tangle= ）は、この設定を読まずに orgmode を使う（[[file:../README.org][README.org]]）。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'nvim-orgmode/orgmode'
-lua_source = '''
+#+name: orgmode-lua_source
+#+begin_src lua
   require('orgmode').setup({
     org_agenda_files = '~/workspace/org/**/*.org',
     org_default_notes_file = '~/workspace/org/inbox/capture.org',
@@ -84,5 +82,12 @@ lua_source = '''
       vim.cmd('runtime! ftplugin/org.lua')
     end,
   })
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'nvim-orgmode/orgmode'
+lua_source = '''
+<<orgmode-lua_source>>
 '''
 #+end_src

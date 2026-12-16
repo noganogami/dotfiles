@@ -8,17 +8,22 @@
 候補が出ているときは、 =Tab= ・ =C-n= で次の候補、 =S-Tab= ・ =C-p= で前の候補を選び、 =Enter= で確定、 =C-e= で取り消す。
 候補が出ていないときは、どのキーも元の動きのまま。
 
-#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
-[[plugins]]
-repo = 'Shougo/pum.vim'
-on_source = 'ddc.vim'
-hook_post_source = '''
+#+name: pum.vim-hook_post_source
+#+begin_src vim
   inoremap <expr> <Tab>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<Tab>"
   inoremap <expr> <S-Tab> pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<S-Tab>"
   inoremap <expr> <C-n>   pum#visible() ? "<Cmd>call pum#map#insert_relative(+1)<CR>" : "<C-n>"
   inoremap <expr> <C-p>   pum#visible() ? "<Cmd>call pum#map#insert_relative(-1)<CR>" : "<C-p>"
   inoremap <expr> <CR>    pum#visible() ? "<Cmd>call pum#map#confirm()<CR>" : "<CR>"
   inoremap <expr> <C-e>   pum#visible() ? "<Cmd>call pum#map#cancel()<CR>" : "<C-e>"
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml :noweb yes
+[[plugins]]
+repo = 'Shougo/pum.vim'
+on_source = 'ddc.vim'
+hook_post_source = '''
+<<pum.vim-hook_post_source>>
 '''
 
 [[plugins]]
@@ -123,16 +128,14 @@ endfunction
 [[https://github.com/vim-skk/skkeleton][skkeleton]] で SKK の日本語入力を使う。挿入モードとコマンドラインの =C-j= で始める。
 辞書は =~/.skk= に置く。個人の辞書は UTF-8、共有の辞書（ =SKK-JISYO.*= ）は EUC-JP。
 
-#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml
-[[plugins]]
-repo = 'vim-skk/skkeleton'
-depends = ['denops.vim']
-on_map = {ic = '<Plug>(skkeleton-enable)'}
-hook_add = '''
+#+name: skkeleton-hook_add
+#+begin_src vim
   inoremap <C-j> <Plug>(skkeleton-enable)
   cnoremap <C-j> <Plug>(skkeleton-enable)
-'''
-hook_source = '''
+#+end_src
+
+#+name: skkeleton-hook_source
+#+begin_src vim
   call skkeleton#config({ 
   \   'userDictionary': expand('~/.skk/skk-jisyo.utf8'),
   \   'globalDictionaries': [
@@ -143,5 +146,17 @@ hook_source = '''
   \     ['~/.skk/SKK-JISYO.station', 'euc-jp'],
   \   ] 
   \ })
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/lazy.toml :noweb yes
+[[plugins]]
+repo = 'vim-skk/skkeleton'
+depends = ['denops.vim']
+on_map = {ic = '<Plug>(skkeleton-enable)'}
+hook_add = '''
+<<skkeleton-hook_add>>
+'''
+hook_source = '''
+<<skkeleton-hook_source>>
 '''
 #+end_src

@@ -10,7 +10,12 @@ sqls.nvim は SQL のサーバー（sqls）のためのコマンドを足す。
 
 設定は mason-lspconfig.nvim を読み込むときに =lua/config/lspconfig.lua= から読む。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+#+name: mason-lspconfig.nvim-hook_source
+#+begin_src vim
+  lua pcall(require, 'config.lspconfig')
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
 [[plugins]]
 repo = 'nanotee/sqls.nvim'
 
@@ -29,7 +34,7 @@ repo = 'williamboman/mason.nvim'
 [[plugins]]
 repo = 'williamboman/mason-lspconfig.nvim'
 hook_source = '''
-  lua pcall(require, 'config.lspconfig')
+<<mason-lspconfig.nvim-hook_source>>
 '''
 #+end_src
 

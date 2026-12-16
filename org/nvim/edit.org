@@ -39,11 +39,8 @@ vim.api.nvim_create_autocmd("FileType", {
 - Comment.nvim： =gcc= などでコメントを付け外しする。Vue や TSX のように 1 つのファイルに複数の言語があるときは、nvim-ts-context-commentstring でカーソル位置の言語のコメント記号を使う。
 - nvim-ts-autotag：HTML などのタグを自動で閉じ、開始タグと終了タグの名前をそろえる。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'Wansmer/treesj'
-depends = ['nvim-treesitter']
-lua_source = '''
+#+name: treesj-lua_source
+#+begin_src lua
   local status, treesj = pcall(require, 'treesj')
   if status then
     treesj.setup({
@@ -51,6 +48,32 @@ lua_source = '''
     })
     vim.keymap.set('n', '<leader>o', require('treesj').toggle)
   end
+#+end_src
+
+#+name: Comment.nvim-lua_source
+#+begin_src lua
+  local status, comment = pcall(require, 'Comment')
+  if status then
+    comment.setup {
+      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
+    }
+  end
+#+end_src
+
+#+name: nvim-ts-autotag-lua_source
+#+begin_src lua
+  local status, autotag = pcall(require, 'nvim-ts-autotag')
+  if status then
+    autotag.setup()
+  end
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'Wansmer/treesj'
+depends = ['nvim-treesitter']
+lua_source = '''
+<<treesj-lua_source>>
 '''
 
 [[plugins]]
@@ -62,21 +85,13 @@ repo = 'JoosepAlviste/nvim-ts-context-commentstring'
 [[plugins]]
 repo = 'numToStr/Comment.nvim'
 lua_source = '''
-  local status, comment = pcall(require, 'Comment')
-  if status then
-    comment.setup {
-      pre_hook = require('ts_context_commentstring.integrations.comment_nvim').create_pre_hook(),
-    }
-  end
+<<Comment.nvim-lua_source>>
 '''
 
 [[plugins]]
 repo = 'windwp/nvim-ts-autotag'
 lua_source = '''
-  local status, autotag = pcall(require, 'nvim-ts-autotag')
-  if status then
-    autotag.setup()
-  end
+<<nvim-ts-autotag-lua_source>>
 '''
 #+end_src
 
@@ -84,15 +99,20 @@ lua_source = '''
 
 emmet-vim で HTML を省略記法から展開する。展開した HTML の =lang= は =ja= にし、JSX と TSX でも使う。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'mattn/emmet-vim'
-hook_add = '''
+#+name: emmet-vim-hook_add
+#+begin_src vim
   let g:user_emmet_settings = {
   \  'variables': {'lang': 'ja'},
   \  'jsx': {'is_jsx': 1},
   \  'tsx': {'is_tsx': 1},
   \}
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'mattn/emmet-vim'
+hook_add = '''
+<<emmet-vim-hook_add>>
 '''
 #+end_src
 
@@ -117,12 +137,17 @@ repo = 'andymass/vim-matchup'
 
 winresizer は =C-t= でウィンドウの大きさを変えるモードに入る。縦は 3 行ずつ変える。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+#+name: winresizer-hook_add
+#+begin_src vim
+  let g:winresizer_start_key = '<C-t>'
+  let g:winresizer_vert_resize = 3
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
 [[plugins]]
 repo = 'simeji/winresizer'
 hook_add = '''
-  let g:winresizer_start_key = '<C-t>'
-  let g:winresizer_vert_resize = 3
+<<winresizer-hook_add>>
 '''
 #+end_src
 

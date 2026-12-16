@@ -15,13 +15,8 @@
 | =<Leader>gd= | 差分           |
 | =<Leader>gb= | ブランチ       |
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'lambdalisue/gin.vim'
-depends = ['denops.vim']
-on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
-hook_source = 'call config#gin#init()'
-hook_add = '''
+#+name: gin.vim-hook_add
+#+begin_src vim
   nnoremap <Leader>gs <Cmd>GinStatus<CR>
   nnoremap <Leader>gc <Cmd>Gin commit<CR>
   nnoremap <Leader>ga <Cmd>Gin add .<CR>
@@ -29,6 +24,16 @@ hook_add = '''
   nnoremap <Leader>gl <Cmd>GinLog<CR>
   nnoremap <Leader>gd <Cmd>GinDiff<CR>
   nnoremap <Leader>gb <Cmd>GinBranch<CR>
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'lambdalisue/gin.vim'
+depends = ['denops.vim']
+on_cmd = ['Gin', 'GinStatus', 'GinLog', 'GinDiff', 'GinBranch']
+hook_source = 'call config#gin#init()'
+hook_add = '''
+<<gin.vim-hook_add>>
 '''
 #+end_src
 
@@ -86,7 +91,15 @@ endfunction
 - guise.vim：Neovim の中の端末で git がエディタを開くとき（ =git commit= など）、新しい Neovim を起動せずに今の Neovim で開く。
 - gitsigns.nvim：行番号の左に、変更した行の印を出す。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+#+name: gitsigns.nvim-lua_source
+#+begin_src lua
+  local status, gitsigns = pcall(require, 'gitsigns')
+  if status then
+    gitsigns.setup()
+  end
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
 [[plugins]]
 repo = 'lambdalisue/guise.vim'
 depends = ['denops.vim']
@@ -95,9 +108,6 @@ depends = ['denops.vim']
 repo = 'lewis6991/gitsigns.nvim'
 on_event = 'BufRead'
 lua_source = '''
-  local status, gitsigns = pcall(require, 'gitsigns')
-  if status then
-    gitsigns.setup()
-  end
+<<gitsigns.nvim-lua_source>>
 '''
 #+end_src

@@ -5,16 +5,26 @@
 
 [[https://github.com/yorumicolors/yorumi.nvim][yorumi.nvim]] を使う。gitui も同じ配色にしている（[[file:../git/tui.org][../git/tui.org]]）。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'yorumicolors/yorumi.nvim'
-hook_add = '''
+#+name: yorumi.nvim-hook_add
+#+begin_src vim
   if has('termguicolors')
     set termguicolors
   endif
+#+end_src
+
+#+name: yorumi.nvim-hook_source
+#+begin_src vim
+  colorscheme yorumi
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'yorumicolors/yorumi.nvim'
+hook_add = '''
+<<yorumi.nvim-hook_add>>
 '''
 hook_source = '''
-  colorscheme yorumi
+<<yorumi.nvim-hook_source>>
 '''
 #+end_src
 
@@ -30,18 +40,8 @@ hook_source = '''
 - ポップアップと分割ウィンドウでは長い行を折り返す。
 - 検索のコマンドラインは画面の下に出す。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'MunifTanjim/nui.nvim'
-
-[[plugins]]
-repo = 'rcarriga/nvim-notify'
-
-[[plugins]]
-repo = 'folke/noice.nvim'
-depends = ['nui.nvim', 'nvim-notify']
-on_event = 'VimEnter'
-lua_source = '''
+#+name: noice.nvim-lua_source
+#+begin_src lua
   local status, noice = pcall(require, 'noice')
   if status then
     noice.setup({
@@ -106,6 +106,21 @@ lua_source = '''
       end,
     })
   end
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'MunifTanjim/nui.nvim'
+
+[[plugins]]
+repo = 'rcarriga/nvim-notify'
+
+[[plugins]]
+repo = 'folke/noice.nvim'
+depends = ['nui.nvim', 'nvim-notify']
+on_event = 'VimEnter'
+lua_source = '''
+<<noice.nvim-lua_source>>
 '''
 #+end_src
 
@@ -113,11 +128,8 @@ lua_source = '''
 
 [[https://github.com/nvim-lualine/lualine.nvim][lualine.nvim]] を使う。右側に、noice が受け取ったメッセージと、入力中のコマンドを出す。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'nvim-lualine/lualine.nvim'
-on_event = 'VimEnter'
-lua_source = '''
+#+name: lualine.nvim-lua_source
+#+begin_src lua
   local status, lualine = pcall(require, 'lualine')
   if status then
     lualine.setup({
@@ -144,20 +156,33 @@ lua_source = '''
       },
     })
   end
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'nvim-lualine/lualine.nvim'
+on_event = 'VimEnter'
+lua_source = '''
+<<lualine.nvim-lua_source>>
 '''
 #+end_src
 
 vim-airline と tmuxline.vim も入れている。tmuxline は =:Tmuxline= で airline の見た目に合わせた tmux のステータスラインを作る。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
+#+name: tmuxline.vim-hook_add
+#+begin_src vim
+  let g:tmuxline_theme = 'lucius'
+  let g:airline#extensions#tmuxline#enabled = 1
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
 [[plugins]]
 repo = 'vim-airline/vim-airline'
 
 [[plugins]]
 repo = 'edkolev/tmuxline.vim'
 hook_add = '''
-  let g:tmuxline_theme = 'lucius'
-  let g:airline#extensions#tmuxline#enabled = 1
+<<tmuxline.vim-hook_add>>
 '''
 depends = ['vim-airline']
 #+end_src

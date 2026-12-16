@@ -26,8 +26,11 @@ Neovim の設定。プラグインは [[https://github.com/Shougo/dpp.vim][dpp.v
 - =toml/start.toml= ： 起動時に読み込む。 =on_event= などを書いても起動時に読み込まれる。
 - =toml/lazy.toml= ： =on_event= ・ =on_cmd= ・ =on_ft= ・ =on_source= などのきっかけで読み込む。
 
-プラグインの設定は toml の =hook_add= ・ =lua_source= などに直接書く。
-長い設定だけを =autoload/config/= と =lua/config/= に分けて、toml からは呼び出すだけにする。
+プラグインの設定は toml の =hook_add= ・ =lua_source= などに書く。
+1 行で済むものは toml に直接書く。
+複数行のものは、 =#+name:= を付けた Lua か Vim script のブロックに書き、toml からは noweb（ =<<名前>>= ）で埋め込む。
+名前は「プラグインのディレクトリ名-hook の名前」（ =noice.nvim-lua_source= など）にする。
+とても長い設定だけを =autoload/config/= と =lua/config/= に分けて、toml からは呼び出すだけにする。
 
 * 起動
 

@@ -5,21 +5,16 @@
 - aider.nvim： =:AiderOpen= で aider を開く。aider に渡すファイルは、開いているバッファに合わせて自動で増減する。
 - copilot.vim：挿入モードに入ったときに読み込み、GitHub Copilot の補完を出す。
 
-#+begin_src toml :tangle ../../config/nvim/toml/start.toml
-[[plugins]]
-repo = 'lambdalisue/nvim-aibo'
-lua_source = '''
+#+name: nvim-aibo-lua_source
+#+begin_src lua
   local status, aibo = pcall(require, 'aibo')
   if status then
     aibo.setup()
   end
-'''
+#+end_src
 
-[[plugins]]
-repo = 'joshuavial/aider.nvim'
-depends = ['denops.vim']
-on_cmd = 'AiderOpen'
-lua_source = '''
+#+name: aider.nvim-lua_source
+#+begin_src lua
   local status, aider = pcall(require, 'aider')
   if status then
     aider.setup({
@@ -27,6 +22,21 @@ lua_source = '''
       default_bindings = true,
     })
   end
+#+end_src
+
+#+begin_src toml :tangle ../../config/nvim/toml/start.toml :noweb yes
+[[plugins]]
+repo = 'lambdalisue/nvim-aibo'
+lua_source = '''
+<<nvim-aibo-lua_source>>
+'''
+
+[[plugins]]
+repo = 'joshuavial/aider.nvim'
+depends = ['denops.vim']
+on_cmd = 'AiderOpen'
+lua_source = '''
+<<aider.nvim-lua_source>>
 '''
 #+end_src
 
